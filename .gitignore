@@ -1,0 +1,14 @@
+.thumbnail
+*.thumbnail
+.DS_Store
+.icloud
+
+# Local-only for now
+CLAUDE.md
+
+# Claude Design source + runtime, pulled from the design project.
+# Only the bundled public/ProtocolExplorer.html is committed.
+public/ProtocolExplorer.dc.html
+public/support.js
+public/ds-base.js
+public/_ds/
