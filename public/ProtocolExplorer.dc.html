@@ -1,0 +1,1809 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHI Network Explorer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<title>CHI Network Explorer</title>
+<script src="./ds-base.js"></script>
+<style>html,body{margin:0;padding:0;background:oklch(0.145 0.012 258)}*{box-sizing:border-box}a{color:oklch(0.76 0.14 255);text-decoration:none}a:hover{color:oklch(0.84 0.11 255)}::selection{background:oklch(0.76 0.14 255 / 0.30)}::-webkit-scrollbar{height:10px;width:10px}::-webkit-scrollbar-thumb{background:oklch(0.34 0.01 258);border-radius:6px}::-webkit-scrollbar-thumb:hover{background:oklch(0.42 0.01 258)}::-webkit-scrollbar-track{background:transparent}</style>
+</helmet>
+<x-import component-from-global-scope="AMBADesignKit_f511ca.ExplorerShell" protocol="CHI" title="Network Explorer" crumbs="{{ crumbs }}" status-line="{{ statusLine }}" status-note="{{ statusNote }}" views="{{ views }}" active-view="{{ view }}" on-view="{{ onView }}" nav-note="Blocks are Arm CoreLink CMN-700 components. Flit and node names follow the AMBA CHI specification (IHI 0050)." clock="{{ clock }}" hint-size="100%,100vh">
+
+<sc-if value="{{ isNetwork }}" hint-placeholder-val="{{ true }}">
+<div>
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.22em;color:oklch(0.76 0.14 255)">NETWORK · CHI</div>
+<div style="font-size:40px;font-weight:700;letter-spacing:-.022em;margin:16px 0 20px;text-wrap:pretty">{{ levelTitle }}</div>
+<p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:0">CHI sends a transfer as <strong style="color:oklch(0.93 0.005 258)">flits</strong> on four independent channels — <strong style="color:oklch(0.72 0.14 215)">REQ</strong> carries a request out, <strong style="color:oklch(0.86 0.13 180)">RSP</strong> carries completions and acknowledgements, <strong style="color:oklch(0.78 0.16 52)">DAT</strong> carries data in either direction, and <strong style="color:oklch(0.70 0.17 317)">SNP</strong> carries snoops from a home node to a cache. A flit moves only when the sender holds a <strong style="color:oklch(0.93 0.005 258)">link credit</strong> for that channel: the receiver hands out one credit per buffer it has free, so there is no READY to wait for, and a sender with no credit simply holds the flit.</p>
+<p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:16px 0 0">A requester is never wired to a memory. The <strong style="color:oklch(0.93 0.005 258)">home node</strong> sits between them because someone has to decide which cache holds a line and whether it must be snooped before anyone else may use it: it orders every request for its addresses, keeps a snoop filter, and reads memory only if no cache has the data. To the CPU it looks like one memory covering the whole address space; to the DRAM controller it looks like one requester.</p>
+<p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:16px 0 0">This network is <strong style="color:oklch(0.93 0.005 258)">packet-switched, not mux-based</strong>. A CMN-700 does not give each transfer its own wires: every flit carries the node IDs of its sender and its target and a transaction ID, and a mesh of crosspoints forwards it hop by hop toward that target. A home node ends each request and starts a new one rather than passing it through.</p>
+<p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:16px 0 0">Every block is clickable. Press <strong style="color:oklch(0.93 0.005 258)">READ</strong> or <strong style="color:oklch(0.93 0.005 258)">WRITE</strong> on the CPU, pick a target address, then press <strong style="color:oklch(0.93 0.005 258)">1 CLK</strong> to advance the model one cycle. <strong style="color:oklch(0.85 0.15 90)">Amber</strong> on a wire is a flit held back because the receiver has no credit for it. Grey wires are idle and never move.</p>
+
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:26px;max-width:1000px">
+<div style="padding:16px 18px 17px;background:oklch(0.155 0.012 258);border:1px solid oklch(0.26 0.011 258);border-top:2px solid oklch(0.76 0.14 255);border-radius:12px">
+<div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.76 0.14 255);margin-bottom:9px">1 · ROUTE</div>
+<div style="font-size:14px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty">A system address map turns the address into a TgtID once, at the requester’s crosspoint. After that the mesh forwards on TgtID alone — nothing downstream decodes the address again, and the route is a property of the flit, not of a wire.</div>
+</div>
+<div style="padding:16px 18px 17px;background:oklch(0.155 0.012 258);border:1px solid oklch(0.26 0.011 258);border-top:2px solid oklch(0.76 0.14 255);border-radius:12px">
+<div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.76 0.14 255);margin-bottom:9px">2 · SERIALISE</div>
+<div style="font-size:14px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty">The home node that owns the address orders it against every other request for the same line, snoops any cache that could hold a stale copy, and only then answers. Coherence is decided here, not on the wires.</div>
+</div>
+<div style="padding:16px 18px 17px;background:oklch(0.155 0.012 258);border:1px solid oklch(0.26 0.011 258);border-top:2px solid oklch(0.76 0.14 255);border-radius:12px">
+<div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.76 0.14 255);margin-bottom:9px">3 · ANSWER</div>
+<div style="font-size:14px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty">A response comes back for every request. RespErr = <span style="color:oklch(0.72 0.17 25)">NDERR</span> when no region matched, because a requester cannot withdraw a request and must never be left waiting.</div>
+</div>
+</div>
+<div style="margin-top:34px">
+<x-import component-from-global-scope="AMBADesignKit_f511ca.LevelLadder" levels="{{ levels }}" active="{{ level }}" on-pick="{{ onLevel }}" accent="oklch(0.76 0.14 255)" hint-size="100%,90px"></x-import>
+</div>
+<div style="margin-top:18px">
+<x-import component-from-global-scope="AMBADesignKit_f511ca.NoteCard" label="{{ levelLabel }}" accent="{{ levelAccent }}" hint-size="100%,90px">{{ levelNote }}</x-import>
+</div>
+<sc-if value="{{ isPlanned }}" hint-placeholder-val="{{ false }}">
+<div style="margin-top:14px;max-width:900px;padding:13.5px 22px;border:1px solid color-mix(in oklch, oklch(0.85 0.15 90) 34%, transparent);background:color-mix(in oklch, oklch(0.85 0.15 90) 8%, oklch(0.155 0.012 258));border-radius:11px;font:400 12px/1.7 'JetBrains Mono',monospace;color:oklch(0.85 0.15 90)">{{ plannedNote }}</div>
+</sc-if>
+
+<div style="margin-top:34px;padding:22px 22px 20px;background:oklch(0.128 0.011 258);border:1px solid oklch(0.26 0.011 258);border-radius:14px">
+<div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap">
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.22em;color:oklch(0.48 0.01 258)">{{ topoLabel }}</div>
+<div style="font:400 11px/1 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">{{ phaseLine }}</div>
+</div>
+<div style="overflow-x:auto;overflow-y:hidden;margin:20px 0 0">
+<div style="position:relative;width:{{ cw }}px;height:{{ ch }}px">
+<svg width="{{ cw }}" height="{{ ch }}" style="position:absolute;left:0;top:0">
+<defs>
+<marker id="arw-req" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="oklch(0.72 0.14 215)"></path></marker>
+<marker id="arw-rsp" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="oklch(0.86 0.13 180)"></path></marker>
+<marker id="arw-dat" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="oklch(0.78 0.16 52)"></path></marker>
+<marker id="arw-snp" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="oklch(0.70 0.17 317)"></path></marker>
+<marker id="arw-stall" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="oklch(0.85 0.15 90)"></path></marker>
+<marker id="arw-err" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="oklch(0.72 0.17 25)"></path></marker>
+<marker id="arw-idle" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="oklch(0.34 0.01 258)"></path></marker>
+</defs>
+<sc-for list="{{ outEdges }}" as="e" hint-placeholder-count="6">
+<path d="{{ e.d }}" fill="none" stroke="{{ e.stroke }}" stroke-width="{{ e.sw }}" stroke-dasharray="{{ e.dash }}" marker-end="{{ e.marker }}" style="animation:flowF .9s linear infinite"></path>
+</sc-for>
+<sc-for list="{{ backEdges }}" as="e" hint-placeholder-count="4">
+<path d="{{ e.d }}" fill="none" stroke="{{ e.stroke }}" stroke-width="{{ e.sw }}" stroke-dasharray="{{ e.dash }}" marker-end="{{ e.marker }}" style="animation:flowB .9s linear infinite"></path>
+</sc-for>
+<sc-for list="{{ pads }}" as="p" hint-placeholder-count="10">
+<rect x="{{ p.x }}" y="{{ p.y }}" width="5" height="6" rx="1" fill="{{ p.fill }}"></rect>
+</sc-for>
+</svg>
+<sc-for list="{{ edgeLabels }}" as="t" hint-placeholder-count="10">
+<x-import component-from-global-scope="AMBADesignKit_f511ca.EdgeLabel" label="{{ t.label }}" x="{{ t.x }}" y="{{ t.y }}" color="{{ t.color }}" bg="oklch(0.128 0.011 258)" hint-size="0,0"></x-import>
+</sc-for>
+<sc-for list="{{ nodes }}" as="n" hint-placeholder-count="3">
+<x-import component-from-global-scope="AMBADesignKit_f511ca.BlockNode" label="{{ n.label }}" range-color="{{ n.rangeColor }}" sub="{{ n.sub }}" range="{{ n.range }}" accent="{{ n.accent }}" selected="{{ n.selected }}" state="{{ n.state }}" state-color="{{ n.stateColor }}" controls="{{ n.controls }}" on-click="{{ n.onClick }}" width="{{ n.width }}" height="{{ n.height }}" x="{{ n.x }}" y="{{ n.y }}" hint-size="186px,120px"></x-import>
+</sc-for>
+</div>
+</div>
+<div style="margin-top:16px;font:400 11.5px/1.7 'JetBrains Mono',monospace;color:oklch(0.56 0.01 258);max-width:900px;text-wrap:pretty">{{ canvasNote }}</div>
+<sc-if value="{{ canvasNote2 }}" hint-placeholder-val="{{ false }}">
+<div style="margin-top:10px;font:400 11.5px/1.7 'JetBrains Mono',monospace;color:oklch(0.56 0.01 258);max-width:900px;text-wrap:pretty">{{ canvasNote2 }}</div>
+</sc-if>
+<div style="margin-top:22px;padding-top:18px;border-top:1px solid oklch(0.26 0.011 258)">
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.22em;color:oklch(0.48 0.01 258);margin-bottom:14px">NAMES ON THIS CANVAS</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(288px,1fr));gap:11px 26px">
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">CMN-700</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">CoreLink Coherent Mesh Network — the configurable mesh of crosspoints that connects requesters, home nodes and memory controllers.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">RN-F</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">Request Node, <strong style="color:oklch(0.86 0.005 258);font-weight:600">F</strong>ully coherent — a requester that has a cache, such as a CPU cluster. It is the only kind of node that can be snooped, which is why it is the one with an SNP port.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">HN-F</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">Home Node, <strong style="color:oklch(0.86 0.005 258);font-weight:600">F</strong>ully coherent — owns a slice of the address space. Orders requests to each line, holds the snoop filter, and fetches from memory when no cache has the data. Drawn at L2.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">SN-F</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">Subordinate Node — the memory side, usually a DRAM controller. It only answers, has no cache and no SNP port. Older documents say slave node, which is why the abbreviation still reads SN.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">XP</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">Crosspoint — a mesh router with device ports. The requester plugs into one, and it forwards flits toward their TgtID.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">SAM</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">System address map: the table that turns an address into the TgtID of the node that owns it. Looked up once, at injection. Drawn at L2.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.72 0.17 25)">default<br />target</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">The responder the address map sends an unmapped address to, so the requester always gets an answer. Configurable in a real system. Drawn at L2.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">flit</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">One unit of one channel. A request is one REQ flit; a 64-byte line is one to four DAT flits, depending on the data width of the link.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.85 0.15 90)">L-credit</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">Link credit: permission to send one flit on one channel. The receiver returns a credit when a buffer frees. Not the same as a protocol credit, which a home node hands out to allow a retried request.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.85 0.15 90)">TxnID · DBID</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">TxnID tags a request and comes back on its response. DBID names the buffer a write’s data should fill. Different TxnIDs may complete in any order.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">OK</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">RespErr = 0b00. The transaction completed normally.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.72 0.17 25)">NDERR</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">Non-data error, RespErr = 0b11. Nothing was corrupted but the request could not be served; here, no region owns the address. DERR means data came back and is bad.</span></div>
+</div>
+</div>
+</div>
+
+<div style="margin-top:34px">
+<x-import component-from-global-scope="AMBADesignKit_f511ca.InspectorCard" name="{{ selName }}" sub="{{ selSub }}" accent="oklch(0.76 0.14 255)" prose="{{ selProse }}" rules="{{ selRules }}" ports="{{ selPorts }}" hint-size="100%,240px"></x-import>
+</div>
+
+<div style="display:flex;gap:20px;margin-top:34px;align-items:flex-start;flex-wrap:wrap">
+<div style="width:392px;flex:none;padding:22px;border:1px solid oklch(0.26 0.011 258);border-radius:12px;background:oklch(0.155 0.012 258)">
+<sc-if value="{{ hasFlight }}" hint-placeholder-val="{{ false }}">
+<div>
+<div style="margin-bottom:17px;padding:14px 15.5px 15px;background:oklch(0.155 0.012 258);border:1px solid oklch(0.26 0.011 258);border-left:2px solid oklch(0.85 0.15 90);border-radius:0 11px 11px 0">
+<div style="font:600 10.5px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.85 0.15 90);margin-bottom:9px">WHY EVERY FLIT CARRIES A TxnID</div>
+<div style="font-size:13.5px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty">Until now the requester had one transaction outstanding, so a returning response could only belong to it — order alone identified it. Two at once breaks that, because <strong style="color:oklch(0.93 0.005 258)">RSP and DAT flits carry no address</strong>: neither channel has a field saying which request it answers.</div>
+<div style="font-size:13.5px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty;margin-top:9px">So the request carries a tag — <span style="font-family:'JetBrains Mono',monospace;color:oklch(0.85 0.15 90)">TxnID</span> — and every response and data flit quotes it back. A write’s response also hands out a <span style="font-family:'JetBrains Mono',monospace;color:oklch(0.85 0.15 90)">DBID</span>, and the data flits carry that as their TxnID. The tag is the only thing tying an answer to its question, which is what lets responses arrive in any order and data flits interleave.</div>
+<div style="font-size:13.5px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty;margin-top:9px">Unlike an AXI ID, a TxnID <strong style="color:oklch(0.93 0.005 258)">does not travel the whole path</strong>. <span style="font-family:'JetBrains Mono',monospace;color:oklch(0.85 0.15 90)">HN-F0</span> ends the CPU’s request, issues one of its own to memory with a TxnID of its own choosing, and puts the CPU’s back on the answer. A TxnID is only unique per sender.</div>
+<div style="display:flex;gap:8px;margin-top:12px">
+<div style="flex:1;padding:7px 9px;border-radius:6px;background:color-mix(in oklch, oklch(0.84 0.15 122) 14%, transparent);border:1px solid color-mix(in oklch, oklch(0.84 0.15 122) 38%, transparent);font:600 10.5px/1.4 'JetBrains Mono',monospace;color:oklch(0.84 0.15 122)">TxnID 0 → SN-F0</div>
+<div style="flex:1;padding:7px 9px;border-radius:6px;background:color-mix(in oklch, oklch(0.80 0.16 357) 14%, transparent);border:1px solid color-mix(in oklch, oklch(0.80 0.16 357) 38%, transparent);font:600 10.5px/1.4 'JetBrains Mono',monospace;color:oklch(0.80 0.16 357)">TxnID 1 → SN-F1</div>
+</div>
+</div>
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.48 0.01 258);margin-bottom:10px">IN FLIGHT · TWO TRANSACTIONS</div>
+<sc-for list="{{ flightRows }}" as="f" hint-placeholder-count="2">
+<div style="padding:12px 13px;margin-bottom:7px;border-radius:6px;background:oklch(0.20 0.011 258);border:1px solid {{ f.border }}">
+<div style="display:flex;align-items:baseline;gap:11px;flex-wrap:wrap">
+<span style="font:700 12px/1 'JetBrains Mono',monospace;color:{{ f.idColor }}">{{ f.id }}</span>
+<span style="font:400 11px/1 'JetBrains Mono',monospace;color:oklch(0.62 0.01 258)">{{ f.addr }}</span>
+</div>
+<div style="font:400 10px/1.5 'JetBrains Mono',monospace;color:oklch(0.48 0.01 258);margin-top:5px">{{ f.len }}</div>
+<div style="font:500 11.5px/1.5 'JetBrains Mono',monospace;color:{{ f.color }};margin-top:7px">{{ f.state }}</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ showRegs }}" hint-placeholder-val="{{ true }}">
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.48 0.01 258);margin-bottom:10px">{{ regTitle }}</div>
+</sc-if>
+<sc-if value="{{ hasWho }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;gap:8px;margin-bottom:12px">
+<sc-for list="{{ whoChips }}" as="c" hint-placeholder-count="2">
+<div onClick="{{ c.onClick }}" style="flex:1;cursor:pointer;padding:9px 11px;border-radius:6px;background:{{ c.bg }};border:1px solid {{ c.border }}">
+<div style="font:400 9.5px/1.4 'JetBrains Mono',monospace;letter-spacing:.12em;color:oklch(0.48 0.01 258)">{{ c.label }}</div>
+<div style="font:500 12px/1.5 'JetBrains Mono',monospace;color:{{ c.color }}">{{ c.addr }}</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ showRegs }}" hint-placeholder-val="{{ true }}">
+<div>
+<sc-for list="{{ regRows }}" as="r" hint-placeholder-count="3">
+<div onClick="{{ r.onClick }}" style="display:flex;align-items:center;gap:14px;padding:9px 11px;margin-bottom:5px;border-radius:6px;cursor:pointer;background:{{ r.bg }};border:1px solid {{ r.border }}">
+<div style="width:96px;flex:none;font:400 11px/1 'JetBrains Mono',monospace;color:oklch(0.62 0.01 258)">{{ r.addr }}</div>
+<div style="flex:1;font:500 12px/1.4 'JetBrains Mono',monospace;color:oklch(0.9 0.005 258)">{{ r.dev }}<br />{{ r.loc }}</div>
+<div style="font:400 10px/1 'JetBrains Mono',monospace;color:oklch(0.48 0.01 258)">{{ r.access }}</div>
+<div style="font:400 12px/1 'JetBrains Mono',monospace;color:{{ r.valueColor }}">{{ r.value }}</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<div style="margin-top:20px;padding-top:18px;border-top:1px solid oklch(0.26 0.011 258)">
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.48 0.01 258);margin-bottom:10px">DECODE</div>
+<div style="font:400 12px/1.75 'JetBrains Mono',monospace;color:oklch(0.72 0.15 300);text-wrap:pretty">{{ decodeText }}</div>
+</div>
+</div>
+<div style="flex:1;min-width:340px">
+<x-import component-from-global-scope="AMBADesignKit_f511ca.TraceLog" entries="{{ trace }}" label="TRACE" max="{{ 7 }}" hint-size="100%,220px"></x-import>
+</div>
+</div>
+
+<sc-if value="{{ showWave }}" hint-placeholder-val="{{ true }}">
+<div style="margin-top:34px">
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.2em;color:oklch(0.48 0.01 258);margin-bottom:14px">WAVEFORM · {{ waveScope }} · {{ waveRev }}</div>
+<div style="border:1px solid oklch(0.26 0.011 258);border-radius:12px;background:oklch(0.155 0.012 258);padding:18px 0 14px;overflow-x:auto">
+<div style="display:flex;padding:0 18px 10px">
+<div style="width:152px;flex:none"></div>
+<sc-for list="{{ waveHdr }}" as="h" hint-placeholder-count="6">
+<div style="width:92px;flex:none;font:400 10px/1 'JetBrains Mono',monospace;color:{{ h.color }}">{{ h.label }}</div>
+</sc-for>
+</div>
+<sc-for list="{{ waveRows }}" as="row" hint-placeholder-count="12">
+<div style="display:flex;align-items:center;padding:0 18px;height:34px">
+<div style="width:152px;flex:none;font:400 11px/1 'JetBrains Mono',monospace;color:{{ row.color }};white-space:nowrap;overflow:hidden">{{ row.name }}</div>
+<div style="position:relative;height:26px;flex:none;width:{{ row.w }}px">
+<svg width="{{ row.w }}" height="26" style="position:absolute;left:0;top:0;display:block">
+<sc-for list="{{ row.paths }}" as="p" hint-placeholder-count="1">
+<path d="{{ p.d }}" fill="{{ p.fill }}" stroke="{{ p.stroke }}" stroke-width="1.5" stroke-dasharray="{{ p.dash }}" stroke-linejoin="round"></path>
+</sc-for>
+</svg>
+<sc-for list="{{ row.texts }}" as="tx" hint-placeholder-count="1">
+<div style="position:absolute;top:7px;text-align:center;font:400 9px/1 'JetBrains Mono',monospace;left:{{ tx.l }}px;width:{{ tx.w }}px;color:{{ tx.fill }}">{{ tx.v }}</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ isReference }}" hint-placeholder-val="{{ false }}">
+<div>
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.22em;color:oklch(0.72 0.15 300)">REFERENCE</div>
+<div style="font-size:40px;font-weight:700;letter-spacing:-.022em;margin:16px 0 20px;text-wrap:pretty">Channels, flits and CMN-700 parts</div>
+<p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:0">Only the flits and link signals the model drives at L1 to L4 are listed. Snoops, data flits and TxnIDs appear as the levels that use them are built.</p>
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.48 0.01 258);margin:34px 0 14px">CHI FLITS AND LINK SIGNALS</div>
+<x-import component-from-global-scope="AMBADesignKit_f511ca.ReferenceTable" rows="{{ refSignals }}" name-width="{{ 190 }}" hint-size="100%,420px"></x-import>
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.48 0.01 258);margin:34px 0 14px">NODES AND CMN-700 BUILDING BLOCKS</div>
+<x-import component-from-global-scope="AMBADesignKit_f511ca.ReferenceTable" rows="{{ refBlocks }}" name-width="{{ 190 }}" hint-size="100%,320px"></x-import>
+</div>
+</sc-if>
+
+<sc-if value="{{ isRoadmap }}" hint-placeholder-val="{{ false }}">
+<div>
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.22em;color:oklch(0.85 0.15 90)">ROADMAP</div>
+<div style="font-size:40px;font-weight:700;letter-spacing:-.022em;margin:16px 0 20px;text-wrap:pretty">Five levels, each adding one idea</div>
+<p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:0">L1 through L4 are built and run. The rest are planned in the order below: each level keeps the previous picture and adds exactly one concept, so nothing on screen is ever unexplained.</p>
+<div style="display:flex;flex-direction:column;gap:18px;margin-top:34px;max-width:900px">
+<sc-for list="{{ roadmap }}" as="r" hint-placeholder-count="5">
+<div style="background:oklch(0.175 0.013 258);border:1px solid oklch(0.28 0.012 258);border-top:2px solid oklch(0.76 0.14 255);border-radius:12px;padding:20px 22px">
+<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">
+<span style="font:700 16px/1 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">{{ r.id }}</span>
+<span style="font-size:19px;font-weight:600;letter-spacing:-.01em;color:oklch(0.93 0.005 258)">{{ r.title }}</span>
+<span style="font:500 9.5px/1 'JetBrains Mono',monospace;letter-spacing:.14em;padding:5px 8px;border-radius:20px;border:1px solid oklch(0.3 0.012 258);color:{{ r.statusColor }}">{{ r.status }}</span>
+</div>
+<p style="font-size:14.5px;line-height:1.6;color:oklch(0.72 0.008 258);margin:12px 0 16px;text-wrap:pretty">{{ r.what }}</p>
+<div style="display:flex;flex-direction:column;gap:7px">
+<sc-for list="{{ r.bullets }}" as="b" hint-placeholder-count="3">
+<div style="display:flex;gap:10px;align-items:baseline">
+<span style="font:400 10px/1.6 'JetBrains Mono',monospace;letter-spacing:.1em;color:oklch(0.48 0.01 258);width:78px;flex:none">{{ b.k }}</span>
+<span style="font:400 12px/1.65 'JetBrains Mono',monospace;color:oklch(0.68 0.008 258);text-wrap:pretty">{{ b.v }}</span>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+</x-import>
+
+<template id="__bundler_thumbnail">
+<svg viewbox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
+<rect width="240" height="240" fill="oklch(0.145 0.012 258)" />
+<rect x="34" y="96" width="52" height="48" rx="7" fill="none" stroke="oklch(0.76 0.14 255)" stroke-width="3" />
+<rect x="154" y="96" width="52" height="48" rx="7" fill="none" stroke="oklch(0.76 0.14 255)" stroke-width="3" />
+<path d="M86,106 H154" stroke="oklch(0.72 0.14 215)" stroke-width="3" stroke-dasharray="8 6" />
+<path d="M154,120 H86" stroke="oklch(0.78 0.16 52)" stroke-width="3" stroke-dasharray="8 6" />
+<path d="M154,134 H86" stroke="oklch(0.70 0.17 317)" stroke-width="3" stroke-dasharray="8 6" />
+<text x="120" y="62" text-anchor="middle" fill="oklch(0.93 0.005 258)" font-family="ui-monospace,monospace" font-size="34" font-weight="700">CHI</text>
+<text x="120" y="196" text-anchor="middle" fill="oklch(0.56 0.01 258)" font-family="ui-monospace,monospace" font-size="17" letter-spacing="2">NETWORK</text>
+</svg>
+</template></x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:1000},&quot;startMode&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;READ&quot;,&quot;WRITE&quot;],&quot;default&quot;:&quot;READ&quot;,&quot;tsType&quot;:&quot;'READ'|'WRITE'&quot;,&quot;section&quot;:&quot;Explorer&quot;},&quot;showWaveform&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Explorer&quot;}}">
+const CHI = 'oklch(0.76 0.14 255)';
+/* CHI channel hues. Assigned, not chosen: REQ 215, RSP 180, DAT 52, SNP 317, interface accent 255.
+   Cleared against the AXI/ACE/LPI/APB/Issue L/P-Channel interface list and the AW/W/B/AR/R/AC/CR/CD
+   channel list, plus DECERR red 25 and the ID tints 122/357. Nearest neighbours are within 12-20
+   degrees on those lists, so each CHI channel also sits at its own lightness. */
+const C_REQ = 'oklch(0.72 0.14 215)';
+const C_RSP = 'oklch(0.86 0.13 180)';
+const C_DAT = 'oklch(0.78 0.16 52)';
+const C_SNP = 'oklch(0.70 0.17 317)';
+const AMBER = 'oklch(0.85 0.15 90)';
+const GREY = 'oklch(0.34 0.01 258)';
+const DIM = 'oklch(0.5 0.01 258)';
+const VIOLET = 'oklch(0.72 0.15 300)';
+const PAY = 'oklch(0.76 0.025 258)';
+const RED = 'oklch(0.72 0.17 25)';
+const IDLE = 'oklch(0.58 0.008 258)';
+/* TxnID tints: wire colour always means channel, never ID. Hues 122 and 357 are checked clear of
+   both assignment lists. The assignment is permanent: re-check both lists before repicking. */
+const ID0 = 'oklch(0.84 0.15 122)';
+const ID1 = 'oklch(0.80 0.16 357)';
+const idC = (id) => (id === 0 ? ID0 : ID1);
+const COL = { req: C_REQ, rsp: C_RSP, dat: C_DAT, snp: C_SNP };
+
+/* A requester has six flit wires: REQ, RSP and DAT go out (TX), RSP, DAT and SNP come back (RX).
+   A subordinate node has four: it has no SNP port and never sends a response flit to a requester it
+   was not asked by, so only these four rows are drawn on the memory side. */
+const CHANS = [
+  { id: 'req', name: 'REQ', mk: 'req', color: C_REQ, dir: 'out' },
+  { id: 'rspo', name: 'RSP', mk: 'rsp', color: C_RSP, dir: 'out' },
+  { id: 'dato', name: 'DAT', mk: 'dat', color: C_DAT, dir: 'out' },
+  { id: 'rspi', name: 'RSP', mk: 'rsp', color: C_RSP, dir: 'back' },
+  { id: 'dati', name: 'DAT', mk: 'dat', color: C_DAT, dir: 'back' },
+  { id: 'snp', name: 'SNP', mk: 'snp', color: C_SNP, dir: 'back' },
+];
+const SN4 = ['req', 'dato', 'rspi', 'dati'];
+/* The wire an event travels on: direction 'o' runs away from the requester, 'b' runs back to it. */
+const wid = (ch, d) => (ch === 'req' ? 'req' : ch === 'snp' ? 'snp' : ch + (d === 'o' ? 'o' : 'i'));
+
+/* L1 canvas: three blocks, two spans, six wire rows. */
+const CPU_R = 186, CMN_L = 360, CMN_R = 576, SNF_L = 750;
+const L1Y = { req: 40, rspo: 76, dato: 112, rspi: 148, dati: 184, snp: 220 };
+const BLK_Y = 18, BLK_H = 226;
+
+/* L2 canvas: the CMN-700 opened up. Trunk at y 300, each channel at trunk + off. */
+const G2 = {
+  w: 1284, h: 580,
+  cpu: { x: 0, y: 227, w: 186, h: 146 },
+  xp0: { x: 320, y: 227, w: 150, h: 146 },
+  mesh: { x: 604, y: 20, w: 176, h: 540 },
+  hnf0: { x: 848, y: 26, w: 132, h: 132 },
+  hnf1: { x: 848, y: 234, w: 132, h: 132 },
+  dtgt: { x: 848, y: 426, w: 132, h: 132 },
+  snf0: { x: 1060, y: 28, w: 190, h: 128 },
+  snf1: { x: 1060, y: 236, w: 190, h: 128 },
+  cy: [92, 300, 492], trunk: 300,
+  off: { req: -55, rspo: -33, dato: -11, rspi: 11, dati: 33, snp: 55 },
+};
+
+/* L3 canvas: two requesters, one home node. Channels are bundled to one wire per direction, coloured
+   by whichever channel the flit is on. */
+const G3 = {
+  w: 1244, h: 610,
+  cpu0: { x: 0, y: 40, w: 186, h: 150 },
+  cpu1: { x: 0, y: 400, w: 186, h: 150 },
+  xp0: { x: 262, y: 45, w: 130, h: 140 },
+  xp1: { x: 262, y: 405, w: 130, h: 140 },
+  mesh: { x: 478, y: 20, w: 120, h: 570 },
+  hnf0: { x: 700, y: 185, w: 180, h: 240 },
+  snf0: { x: 1000, y: 220, w: 190, h: 170 },
+  my: [115, 475], hy: 305,
+};
+
+/* L4 canvas: the L2 topology again, one requester, two transactions in flight. */
+const G4 = {
+  w: 1444, h: 630,
+  cpu: { x: 0, y: 212, w: 186, h: 176 },
+  xp0: { x: 320, y: 227, w: 150, h: 146 },
+  mesh: { x: 604, y: 20, w: 176, h: 570 },
+  hnf0: { x: 848, y: 32, w: 132, h: 130 },
+  hnf1: { x: 848, y: 240, w: 132, h: 130 },
+  dtgt: { x: 848, y: 430, w: 132, h: 150 },
+  /* 240px of clear span between HN-F and SN-F: the flit labels here carry the TxnID and DataID in
+     full, and they are the point of this level. Do not narrow it. */
+  snf0: { x: 1220, y: 28, w: 190, h: 140 },
+  snf1: { x: 1220, y: 236, w: 190, h: 140 },
+  dcy: [92, 300, 490], trunk: 300,
+};
+
+const LEVELS = [
+  { id: 'L1', name: 'One requester, one subordinate' },
+  { id: 'L2', name: 'Inside the CMN-700' },
+  { id: 'L3', name: 'Two requesters, one home node' },
+  { id: 'L4', name: 'TxnIDs and data flits' },
+  { id: 'L5', name: 'DMT, DCT and the mesh' },
+];
+
+const TITLES = {
+  L1: 'One requester, one subordinate, four channels',
+  L2: 'Inside the CMN-700: XP, SAM, home node',
+  L3: 'Two requesters, one home, one snoop',
+  L4: 'TxnIDs, data flits and out-of-order returns',
+  L5: 'DMT, DCT and the mesh itself',
+};
+
+const NOTES = {
+  L1: 'One CHI requester, one subordinate, one hop through a CMN-700. Every channel is a stream of flits and a flit may only be sent when the sender holds a link credit, so the thing to watch is who has credits and who is waiting for one. A read is REQ then DAT; a write is REQ, then RSP, then DAT.',
+  L2: 'The interconnect opens up: the crosspoint (XP0) where the requester plugs in and the system address map stamps a TgtID on the flit, the mesh that routes by that TgtID, the home nodes (HN-F0, HN-F1) that terminate each request and issue their own to memory, and the default target that answers an unmapped address with RespErr = NDERR.',
+  L3: 'A second requester, RN-F1, with a cache of its own. Whether the home node has to snoop it depends on what it holds, and the snoop is the new idea: the home sends SNP to RN-F1 and waits for the answer before it can complete RN-F0. The requester then closes the transaction with CompAck. Channels are bundled to one wire per direction here, coloured by the channel the flit is on.',
+  L4: 'One requester again, but two transactions in flight at once. A 64-byte line is four DAT flits at 128-bit data width, and every flit carries a TxnID and a DataID, so flits of different transactions may interleave and responses may return in any order. Note that the home node re-issues each request toward memory with a TxnID of its own.',
+  L5: 'Planned. Direct memory transfer lets the subordinate answer the requester without passing data back through the home node, direct cache transfer lets a snooped cache forward data to the requester, and the mesh stops being one box: real XPs, real routes, real hop counts.',
+};
+
+const ROADMAP = [
+  {
+    id: 'L1', title: 'One requester, one subordinate', status: 'BUILT', statusColor: 'oklch(0.80 0.15 155)',
+    what: 'The smallest arrangement that still teaches CHI: a CPU as an RN-F, a CMN-700 with one requester port and one memory port, and a DRAM controller as an SN-F. Non-snooping requests only, so the SNP channel exists but never moves. A read is REQ then CompData; a write is REQ, CompDBIDResp, then NCBWrData.',
+    bullets: [
+      { k: 'BLOCKS', v: 'CPU (RN-F) · CMN-700 · SN-F0' },
+      { k: 'FLITS', v: 'ReadNoSnp, CompData · WriteNoSnpFull, CompDBIDResp, NCBWrData' },
+      { k: 'CONTROLS', v: 'READ / WRITE on the CPU, NO CREDIT 1 CLK on the subordinate, target address including one unmapped address' },
+      { k: 'TEACHES', v: 'Four channels of flits; a flit moves only against a link credit; withholding credit is the only backpressure; a write waits for a DBID before its data moves; every request is answered, an unmapped address with RespErr = NDERR' },
+    ],
+  },
+  {
+    id: 'L2', title: 'Inside the CMN-700', status: 'BUILT', statusColor: 'oklch(0.80 0.15 155)',
+    what: 'Replace the CMN-700 box with its real parts and give it a second subordinate, so address decode has something to decide. The decode happens once, at the requester’s crosspoint, and every later hop routes on the TgtID it produced.',
+    bullets: [
+      { k: 'ADDS', v: 'XP0 with its RN-SAM · mesh routing · HN-F0, HN-F1 · default target' },
+      { k: 'FLITS', v: 'SrcID, TgtID and TxnID on every flit; the home node re-issues each request with its own' },
+      { k: 'CONTROLS', v: 'Target SN-F0, SN-F1 or the unmapped address; READ / WRITE; NO CREDIT 1 CLK on the memory-side link' },
+      { k: 'TEACHES', v: 'Packet switching: the flit carries its own route; the home node is a node, not a mux; no downstream block decodes the address again' },
+    ],
+  },
+  {
+    id: 'L3', title: 'Two requesters, one home node', status: 'BUILT', statusColor: 'oklch(0.80 0.15 155)',
+    what: 'A second RN-F with a cache of its own. This is where CHI stops looking like a bus: the home node checks whether another cache holds the line and, if it does, snoops it before it answers, and the requester closes the transaction with CompAck.',
+    bullets: [
+      { k: 'ADDS', v: 'RN-F1 and XP1 · a snoop filter in the home node · the SNP channel' },
+      { k: 'FLITS', v: 'ReadShared, ReadUnique · SnpShared, SnpUnique · SnpResp, SnpRespData · CompData, CompAck' },
+      { k: 'CONTROLS', v: 'READ SHARED / READ UNIQUE on RN-F0; the state RN-F1 holds the line in: I, SC or UD' },
+      { k: 'TEACHES', v: 'A snoop costs a round trip to another cache; dirty data comes from the cache, not memory; the home node holds a tracker slot until CompAck' },
+    ],
+  },
+  {
+    id: 'L4', title: 'TxnIDs and data flits', status: 'BUILT', statusColor: 'oklch(0.80 0.15 155)',
+    what: 'Turn single flits into lines and let more than one transaction be outstanding. Two reads with different TxnIDs may complete in either order, and their data flits may interleave, because every DAT flit names its transaction and its position.',
+    bullets: [
+      { k: 'ADDS', v: 'Two transactions in flight · 128-bit data width · the home node re-issuing with its own TxnID' },
+      { k: 'FLITS', v: 'Size, TxnID, DBID, DataID on every flit; CompData and NCBWrData in four or two flits' },
+      { k: 'CONTROLS', v: 'Swap the two sizes; READ / WRITE; interleave the data flits and return responses out of order' },
+      { k: 'TEACHES', v: 'TxnID is the only link between a response and its request; DataID orders the beats; unlike AXI4 writes, CHI write data may interleave' },
+    ],
+  },
+  {
+    id: 'L5', title: 'DMT, DCT and the mesh', status: 'PLANNED', statusColor: AMBER,
+    what: 'What a real SoC adds on top: data that skips the home node, data forwarded straight from one cache to another, and the mesh drawn as XPs with real hop counts. None of it changes what a request means; all of it changes where the flits travel and how long they take.',
+    bullets: [
+      { k: 'ADDS', v: 'Direct memory transfer (DMT) · direct cache transfer (DCT) · a multi-XP mesh · write-back and eviction' },
+      { k: 'FLITS', v: 'ReturnNID and ReturnTxnID on requests · FwdNID on snoops · SnpRespDataFwded · WriteBackFull, Evict' },
+      { k: 'CONTROLS', v: 'Turn DMT or DCT on and off; place the nodes on a mesh grid; set the hop cost' },
+      { k: 'TEACHES', v: 'Fewer hops for the same transaction; the requester receives data from a node it never sent a request to' },
+    ],
+  },
+];
+
+const REGS = [
+  { id: 'a0', addr: '0x8000_0000', dev: 'SN-F0', loc: 'line 0', name: 'SN-F0 · line 0', access: 'RW', value: '0x1F00_2A40' },
+  { id: 'a1', addr: '0x8000_0040', dev: 'SN-F0', loc: 'line 1', name: 'SN-F0 · line 1', access: 'RW', value: '0x0000_00C8' },
+  { id: 'a2', addr: '0x8010_0000', dev: 'SN-F0', loc: 'page 256', name: 'SN-F0 · page 256', access: 'RW', value: '0xDEAD_BEEF' },
+  { id: 'b0', addr: '0xA000_0000', dev: 'SN-F1', loc: 'line 0', name: 'SN-F1 · line 0', access: 'RW', value: '0x00FF_1000', br: 1, at: 'L2' },
+  { id: 'b1', addr: '0xA004_0000', dev: 'SN-F1', loc: 'page 1024', name: 'SN-F1 · page 1024', access: 'RW', value: '0x5A5A_0001', br: 1, at: 'L2' },
+  { id: 'x0', addr: '0x9000_0000', dev: 'unmapped', loc: 'no region', name: 'unmapped · no region', access: '–', value: 'NDERR', valueColor: RED, bad: true },
+];
+
+const WDATA = '0xA5A5_1234';
+
+const PORTS = {
+  cmn: [
+    { name: 'RN-F port', note: 'requester-facing · from the CPU', color: C_REQ },
+    { name: 'SN-F port', note: 'memory-facing · to SN-F0', color: C_DAT },
+    { name: 'RN-SAM', note: 'internal · one mapped region' },
+    { name: 'link credits', note: 'per channel · per direction' },
+  ],
+  cpu: [
+    { name: 'TXREQFLITV / FLIT', note: 'out · request flits', color: C_REQ },
+    { name: 'TXRSPFLITV / FLIT', note: 'out · CompAck, snoop responses', color: C_RSP },
+    { name: 'TXDATFLITV / FLIT', note: 'out · write data', color: C_DAT },
+    { name: 'RXRSPFLITV / FLIT', note: 'in · Comp, CompDBIDResp', color: C_RSP },
+    { name: 'RXDATFLITV / FLIT', note: 'in · CompData, snoop data', color: C_DAT },
+    { name: 'RXSNPFLITV / FLIT', note: 'in · snoops, from L3 on', color: C_SNP },
+  ],
+  cpu1: [
+    { name: 'RXSNPFLITV / FLIT', note: 'in · SnpShared, SnpUnique', color: C_SNP },
+    { name: 'TXRSPFLITV / FLIT', note: 'out · SnpResp', color: C_RSP },
+    { name: 'TXDATFLITV / FLIT', note: 'out · SnpRespData', color: C_DAT },
+    { name: 'cache line', note: 'internal · I, SC or UD' },
+  ],
+  xp0: [
+    { name: 'RN-F device port', note: 'in/out · all six flit wires', color: C_REQ },
+    { name: 'RN-SAM', note: 'internal · address range → TgtID' },
+    { name: 'mesh port', note: 'out/in · to the routers' },
+    { name: 'link credits', note: 'internal · one counter per channel' },
+  ],
+  xp1: [
+    { name: 'RN-F1 device port', note: 'in/out · all six flit wires', color: C_REQ },
+    { name: 'RN-SAM', note: 'internal · address range → TgtID' },
+    { name: 'mesh port', note: 'out/in · to the routers' },
+  ],
+  mesh: [
+    { name: 'route', note: 'by TgtID · X then Y' },
+    { name: 'REQ / RSP / SNP / DAT', note: 'four channels · separate buffering' },
+    { name: 'to HN-F0', note: 'region 0x8000_0000 · 256MB' },
+    { name: 'to HN-F1', note: 'region 0xA000_0000 · 256MB' },
+    { name: 'to default target', note: 'no region matched' },
+  ],
+  hnf0: [
+    { name: 'RXREQ / TXRSP', note: 'in / out · requests, responses', color: C_REQ },
+    { name: 'TXREQ → SN-F0', note: 'out · ReadNoSnp, WriteNoSnp', color: C_REQ },
+    { name: 'RXDAT / TXDAT', note: 'in / out · data both ways', color: C_DAT },
+    { name: 'TXSNP', note: 'out · snoops, from L3 on', color: C_SNP },
+    { name: 'tracker', note: 'internal · one slot per request' },
+    { name: 'region', note: '0x8000_0000 – 0x8FFF_FFFF' },
+  ],
+  hnf1: [
+    { name: 'RXREQ / TXRSP', note: 'in / out · requests, responses', color: C_REQ },
+    { name: 'TXREQ → SN-F1', note: 'out · ReadNoSnp, WriteNoSnp', color: C_REQ },
+    { name: 'RXDAT / TXDAT', note: 'in / out · data both ways', color: C_DAT },
+    { name: 'region', note: '0xA000_0000 – 0xAFFF_FFFF' },
+  ],
+  dtgt: [
+    { name: 'RXREQ', note: 'in · any unmatched request', color: C_REQ },
+    { name: 'TXRSP', note: 'out · RespErr = NDERR', color: RED },
+    { name: 'TXDAT', note: 'out · CompData, RespErr = NDERR', color: RED },
+    { name: 'RXDAT', note: 'in · write data, discarded', color: C_DAT },
+  ],
+  snf0: [
+    { name: 'RXREQFLITV / RXREQLCRDV', note: 'in / out · request and its credit', color: C_REQ },
+    { name: 'RXDATFLITV', note: 'in · write data', color: C_DAT },
+    { name: 'TXRSPFLITV', note: 'out · CompDBIDResp', color: C_RSP },
+    { name: 'TXDATFLITV', note: 'out · CompData', color: C_DAT },
+  ],
+  snf1: [
+    { name: 'RXREQFLITV / RXREQLCRDV', note: 'in / out · request and its credit', color: C_REQ },
+    { name: 'RXDATFLITV', note: 'in · write data', color: C_DAT },
+    { name: 'TXRSPFLITV', note: 'out · CompDBIDResp', color: C_RSP },
+    { name: 'TXDATFLITV', note: 'out · CompData', color: C_DAT },
+  ],
+};
+
+const INFO = {
+  cmn: {
+    name: 'CMN-700', sub: 'CoreLink coherent mesh network · packet-switched, not a mux',
+    prose: 'A mesh of crosspoints that carries flits between nodes. Nothing here is a dedicated wire per transfer: every flit carries a SrcID, a TgtID and a TxnID, and the crosspoints forward it hop by hop toward its TgtID. A system address map chooses the TgtID once, and home nodes serialise access to each cache line.',
+    rules: [
+      'Four channels, four independent flit streams: REQ, RSP, DAT and SNP. A full DAT buffer cannot block a REQ.',
+      'A flit moves only when the sender holds a link credit for that channel. Credits are the only link-level backpressure.',
+      'An address that matches no region is still answered, with RespErr = NDERR, because a requester has no way to withdraw a request.',
+    ],
+  },
+  cpu: {
+    name: 'CPU', sub: 'Cortex-A class · RN-F fully coherent requester',
+    prose: 'The requester that originates every transaction. It has a cache, so it is a fully coherent node, but at L1 and L2 it issues only non-snooping requests and behaves like a plain manager with one transaction outstanding: a read is REQ then CompData, a write is REQ, CompDBIDResp and then the data.',
+    rules: [
+      'A flit may only be sent when the RN-F holds a link credit for that channel. There is no READY to wait for.',
+      'A write never sends data first. The data flit waits until the response has told the RN-F which buffer to fill.',
+      'A request cannot be withdrawn, so every request is answered, with RespErr set if something went wrong.',
+    ],
+  },
+  cpu1: {
+    name: 'RN-F1', sub: 'Cortex-A class · RN-F fully coherent requester',
+    prose: 'A second fully coherent requester with a cache of its own. In this level it never issues a request: it is the cache the home node may have to snoop. Its copy of the line can be Invalid, Shared Clean or Unique Dirty; set it on the node to see what each one costs.',
+    rules: [
+      'A snoop arrives on SNP and is answered on RSP or DAT, never on REQ.',
+      'Unique Dirty means this is the only copy and it is newer than memory, so the data has to be handed over.',
+      'The snoop response also says what state the line is left in: RN-F1 has to report the change, not just make it.',
+    ],
+  },
+  xp0: {
+    name: 'XP0', sub: 'Crosspoint · requester port · RN-SAM',
+    prose: 'The mesh router the CPU is plugged into. This is where the address is looked up, once, in the requester’s system address map, and the flit is stamped with the TgtID of the home node that owns it. After this the mesh routes on TgtID and nothing downstream decodes the address again.',
+    rules: [
+      'Decode happens at injection, not along the path: the RN-SAM maps address ranges to target nodes.',
+      'A crosspoint forwards flits by TgtID. It does not interpret the transaction.',
+      'One device port per node. A second requester gets a crosspoint port of its own, which is what L3 adds.',
+    ],
+  },
+  xp1: {
+    name: 'XP1', sub: 'Crosspoint · RN-F1 port',
+    prose: 'RN-F1’s own device port on the mesh. Requests from RN-F1 would be stamped here exactly as XP0 stamps the CPU’s; in this level the traffic that matters runs the other way, with snoop flits arriving from the home node on their way to the cache.',
+    rules: [
+      'Snoops arrive on the SNP channel, which only runs toward a requester.',
+      'The snoop response leaves on RSP or DAT and is routed by TgtID like any other flit.',
+      'XP0 and XP1 never see each other’s traffic: the two requesters meet only at the home node.',
+    ],
+  },
+  mesh: {
+    name: 'mesh', sub: 'Crosspoint routers · routing by TgtID',
+    prose: 'The routers between the crosspoints. A flit entering the mesh is steered toward the crosspoint that holds its TgtID, X first and then Y. The hops cost latency, but nothing decides where the flit goes: the TgtID was fixed at injection and the route follows from it.',
+    rules: [
+      'Routing is by TgtID only, never by address.',
+      'The four channels have separate buffering, so a stalled channel does not hold up the others.',
+      'Ordering across channels is not guaranteed. CHI uses TxnID and completion responses, not wire order, to sequence work.',
+    ],
+  },
+  hnf0: {
+    name: 'HN-F0', sub: 'Home node · fully coherent · 0x8000_0000 – 0x8FFF_FFFF',
+    prose: 'The home for its slice of the address space. Every request for a line goes through its home, which serialises them, checks a snoop filter for other copies, snoops them if it has to, and reads memory from the SN-F only if no cache has the data. It is a node, not a mux: it terminates each request and issues one of its own.',
+    rules: [
+      'One serialisation point per line. Two requesters for the same line are ordered here, and nowhere else.',
+      'The HN-F re-issues toward memory with its own SrcID and TxnID, so the SN-F never sees the original requester.',
+      'A request holds a tracker slot until it is fully retired: for a coherent read that means until the requester’s CompAck arrives.',
+      'This model uses two contiguous regions so the decode is easy to see. A real CMN-700 hashes cache lines across its home nodes.',
+    ],
+  },
+  hnf1: {
+    name: 'HN-F1', sub: 'Home node · fully coherent · 0xA000_0000 – 0xAFFF_FFFF',
+    prose: 'The second home node, owning 0xA000_0000 – 0xAFFF_FFFF and feeding SN-F1. It is identical to HN-F0 in every respect except its region, which is the whole point of the level: the requester now has somewhere to be sent that is not the only choice.',
+    rules: [
+      'Two home nodes, two regions, one decode. The SAM selects exactly one per request.',
+      'Nothing orders a request to HN-F0 against a request to HN-F1: different homes complete independently.',
+      'A request never reaches a home whose region did not match.',
+    ],
+  },
+  dtgt: {
+    name: 'default target', sub: 'Inside the CMN-700 · answers unmatched addresses',
+    prose: 'Not a memory and not visible to software: a small responder the address map sends unmapped requests to, so none is left unanswered. It returns RespErr = NDERR, a non-data error, on RSP for a write or on DAT for a read.',
+    rules: [
+      'A request that cannot be served yet can be retried. One that can never be served has to be answered with an error. This model never retries.',
+      'NDERR means nothing was corrupted but the request could not be served. DERR means data came back and it is bad.',
+      'Without a default target an unmapped request would never be answered and the requester’s tracker slot would never free.',
+    ],
+  },
+  snf0: {
+    name: 'SN-F0', sub: 'DMC-620 · DRAM controller · SN-F subordinate',
+    prose: 'The subordinate node: it only ever answers. It takes a ReadNoSnp or WriteNoSnp from the home node and returns data or a completion. It has no cache, so it has no SNP port and is never snooped.',
+    rules: [
+      'An SN-F has four ports: REQ in, DAT in, RSP out and DAT out. No SNP.',
+      'It controls the flow of requests into it by handing out link credits. Withholding one is its backpressure.',
+      'It answers the home node, not the original requester. Direct memory transfer, in L5, is what changes that.',
+    ],
+  },
+  snf1: {
+    name: 'SN-F1', sub: 'DMC-620 · DRAM controller · SN-F subordinate',
+    prose: 'The second subordinate, reached through HN-F1. It behaves exactly like SN-F0, with the same flits and the same credits, and exists so the address map has a real decision to make.',
+    rules: [
+      'A subordinate never sees the address map. It answers whatever arrives on its port.',
+      'Two subordinates do not need to match in width, speed or clock domain; L5 covers what the mesh inserts when they do not.',
+      'Withholding a credit is still the only backpressure.',
+    ],
+  },
+};
+
+const REF_SIGNALS = [
+  { name: 'FLITV · FLITPEND', meta: 'link', color: C_REQ, note: 'Per channel and direction: FLITV marks a flit on the wires this cycle, FLITPEND warns the receiver one cycle ahead. A flit is sent only if the sender holds a credit, so there is no READY anywhere in CHI.' },
+  { name: 'LCRDV', meta: 'link', color: AMBER, note: 'Link credit valid. The receiver pulses it to hand the sender one flit of buffer space. Credits are counted per channel, the sender may not go below zero, and a returned credit is the receiver telling the sender a buffer has freed.' },
+  { name: 'REQ flit', meta: 'REQ', color: C_REQ, note: 'Opcode, Addr, Size, TxnID, SrcID, TgtID and QoS, plus memory attributes. Carries the whole request: one REQ flit covers a whole cache line however many data flits follow.' },
+  { name: 'RSP flit', meta: 'RSP', color: C_RSP, note: 'Opcode, TxnID, SrcID, TgtID, RespErr, Resp and DBID. No address and no data: Comp, CompDBIDResp, CompAck, SnpResp and the rest. This is the channel that completes things.' },
+  { name: 'DAT flit', meta: 'DAT', color: C_DAT, note: 'Opcode, TxnID, DBID, DataID, BE, Data, RespErr and Resp. CompData, NCBWrData and SnpRespData all travel here. A line is two to four flits depending on data width; DataID says which part of the line this one is.' },
+  { name: 'SNP flit', meta: 'SNP', color: C_SNP, note: 'Opcode, Addr, TxnID and SrcID. Runs only from a home node to a requester: SnpShared, SnpUnique and friends. A requester never sends one and an SN-F has no port for one.' },
+  { name: 'SrcID · TgtID', meta: 'routing', color: AMBER, note: 'Node IDs of the sender and the intended receiver, on every flit. The mesh routes on TgtID alone. Each node that re-issues a request puts its own SrcID on it.' },
+  { name: 'TxnID', meta: 'ordering', color: AMBER, note: 'Chosen by the requester, unique per SrcID. RSP and DAT flits carry no address, so TxnID is the only thing that ties a response to its request. A node that re-issues a request allocates a TxnID of its own.' },
+  { name: 'DBID', meta: 'ordering', color: AMBER, note: 'Data buffer ID. A response to a write hands the requester a DBID, and the write data flits then carry it back as their TxnID, so the receiver knows which buffer to fill.' },
+  { name: 'DataID', meta: 'payload', color: VIOLET, note: 'Which part of the line a DAT flit carries. At 128-bit data width a 64-byte line is four flits, DataID 0 to 3; at 512-bit it is one flit.' },
+  { name: 'RespErr', meta: 'response', color: RED, note: 'OK, EXOK, DERR or NDERR. DERR means data came back and is bad; NDERR means the request could not be served and nothing was corrupted. It rides on RSP and DAT flits.' },
+  { name: 'Resp', meta: 'coherence', color: VIOLET, note: 'The cache state a response grants or reports: I, SC, UC, UD or SD. Resp is how the home node tells a requester what state it may hold the line in.' },
+  { name: 'Cache states', meta: 'coherence', color: VIOLET, note: 'I invalid; SC shared clean; UC unique clean; UD unique dirty; SD shared dirty. Unique means no other cache has a copy; dirty means memory is stale.' },
+  { name: 'ExpCompAck', meta: 'handshake', color: C_RSP, note: 'Set on a coherent read to say the requester will send CompAck once it has the data. The home node keeps its tracker slot until that CompAck arrives.' },
+  { name: 'LINKACTIVEREQ · ACK', meta: 'link', color: DIM, note: 'The handshake that brings a link up before any flit moves, and takes it down again. Credits are handed out as part of coming up. Not drawn here.' },
+  { name: 'CLK · RESETn', meta: 'global', note: 'One rising-edge clock per domain and an active-LOW reset. Every link signal is sampled on the rising edge of CLK.' },
+];
+
+const REF_BLOCKS = [
+  { name: 'RN-F', meta: 'requester', note: 'Fully coherent request node: a CPU cluster or any agent with a cache. It issues coherent and non-snooping requests, and it is the only kind of requester that can be snooped. Has the SNP port.' },
+  { name: 'RN-I · RN-D', meta: 'requester', note: 'I/O coherent request nodes, for agents without a cache that still need coherent access: a DMA engine, say. They issue requests but are never snooped. Not drawn here.' },
+  { name: 'HN-F', meta: 'home', note: 'Fully coherent home node: serialises requests per line, owns a snoop filter, may hold a system-level cache, and fetches from memory when no cache has the data. Drawn at L2.' },
+  { name: 'HN-I', meta: 'home', note: 'I/O home node, in front of peripherals: serialises non-cacheable traffic and has no snoop filter. Not drawn here.' },
+  { name: 'SN-F', meta: 'subordinate', note: 'Subordinate node for normal memory, typically a DRAM controller. Only answers requests; four ports, no SNP. Drawn at L1.' },
+  { name: 'XP', meta: 'CMN-700', note: 'Crosspoint: a mesh router with up to two device ports for nodes. Forwards flits by TgtID and holds the address map that stamps it. Drawn at L2.' },
+  { name: 'SAM', meta: 'CMN-700', note: 'System address map: the table that turns an address into a TgtID. The requester-side one (RN-SAM) picks the home node; a home-side one picks the memory controller. Drawn at L2.' },
+  { name: 'snoop filter', meta: 'HN-F', note: 'A directory in the home node of which requesters hold which lines, so it only snoops caches that can matter instead of broadcasting. Drawn at L3.' },
+  { name: 'default target', meta: 'CMN-700', note: 'Answers any address that matches no region, returning RespErr = NDERR so the requester is never left waiting. Configurable in a real system. Drawn at L2.' },
+  { name: 'MN', meta: 'CMN-700', note: 'Miscellaneous node: handles DVM operations such as TLB invalidates, plus configuration and debug. Not drawn here.' },
+  { name: 'CMN-700', meta: 'interconnect', note: 'The mesh interconnect this page models. The earlier CMN-600 is the same idea with fewer features and a smaller maximum mesh.' },
+];
+
+class Component extends DCLogic {
+  state = {
+    level: 'L1',
+    view: 'network',
+    sel: 'cmn',
+    mode: this.props.startMode === 'WRITE' ? 'write' : 'read',
+    stall: false,
+    target: 'a0',
+    rq: 'shared',
+    f1: 'UD',
+    lenSwap: false,
+    ooo: false,
+    t: 0,
+    running: false,
+    trace: [],
+  };
+
+  componentWillUnmount() { if (this.timer) clearInterval(this.timer); }
+
+  hexAdd(base, n) {
+    const v = (parseInt(base.replace(/0x|_/g, ''), 16) + n) >>> 0;
+    const h = v.toString(16).toUpperCase().padStart(8, '0');
+    return '0x' + h.slice(0, 4) + '_' + h.slice(4);
+  }
+
+  reg(st) { const s = st || this.state; return REGS.find((x) => x.id === s.target) || REGS[0]; }
+  isBad(st) { return !!this.reg(st).bad; }
+  branch(st) { const r = this.reg(st); return r.bad ? 2 : r.br === 1 ? 1 : 0; }
+  addr() { return this.reg().addr; }
+  rdata() { return this.reg().value; }
+
+  /* Every level is a list of events: {t, sp, d, ch, op, kind, key, k, id}. sp names the span the flit
+     crosses, d is 'o' (away from the requester) or 'b' (back toward it), ch is the channel, kind is
+     'on' (flit sent), 'stall' (flit held, no credit) or 'err' (an error response). One event per
+     span and wire per cycle; the scene, the waveform and the trace all read the same list. */
+  mk(list) { return (t, sp, d, ch, op, key, x) => list.push(Object.assign({ t, sp, d, ch, op, kind: 'on', key }, x)); }
+
+  evL1(st) {
+    const bad = this.isBad(st), s = !bad && st.stall ? 1 : 0, w = st.mode === 'write';
+    const list = [], P = this.mk(list);
+    if (!w) {
+      P(1, 'L', 'o', 'req', 'ReadNoSnp', 'rq');
+      if (bad) { P(2, 'L', 'b', 'dat', 'CompData · NDERR', 'e1', { kind: 'err' }); return { bad, s, list, period: 4 }; }
+      if (s) P(2, 'R', 'o', 'req', 'ReadNoSnp', 'stall', { kind: 'stall' });
+      P(2 + s, 'R', 'o', 'req', 'ReadNoSnp', 'rqS');
+      P(3 + s, 'R', 'b', 'dat', 'CompData', 'cdS');
+      P(4 + s, 'L', 'b', 'dat', 'CompData', 'cdM');
+      return { bad, s, list, period: 6 + s };
+    }
+    P(1, 'L', 'o', 'req', 'WriteNoSnpFull', 'rq');
+    if (bad) {
+      P(2, 'L', 'b', 'rsp', 'CompDBIDResp · NDERR', 'e1', { kind: 'err' });
+      P(3, 'L', 'o', 'dat', 'NCBWrData', 'wdM');
+      return { bad, s, list, period: 5 };
+    }
+    if (s) P(2, 'R', 'o', 'req', 'WriteNoSnpFull', 'stall', { kind: 'stall' });
+    P(2 + s, 'R', 'o', 'req', 'WriteNoSnpFull', 'rqS');
+    P(3 + s, 'R', 'b', 'rsp', 'CompDBIDResp', 'rsS');
+    P(4 + s, 'L', 'b', 'rsp', 'CompDBIDResp', 'rsM');
+    P(5 + s, 'L', 'o', 'dat', 'NCBWrData', 'wdM');
+    P(6 + s, 'R', 'o', 'dat', 'NCBWrData', 'wdS');
+    return { bad, s, list, period: 8 + s };
+  }
+
+  evL2(st) {
+    const br = this.branch(st), bad = br === 2, s = !bad && st.stall ? 1 : 0, w = st.mode === 'write';
+    const list = [], P = this.mk(list);
+    const rop = w ? 'WriteNoSnpFull' : 'ReadNoSnp';
+    const rsp = w ? 'rsp' : 'dat', rop2 = w ? 'CompDBIDResp' : 'CompData';
+    P(1, 's1', 'o', 'req', rop, 'o1');
+    P(2, 's2', 'o', 'req', rop, 'o2');
+    P(3, 'fan', 'o', 'req', rop, 'o3', { k: br });
+    if (bad) {
+      P(4, 'fan', 'b', rsp, rop2 + ' · NDERR', 'e1', { k: 2, kind: 'err' });
+      P(5, 's2', 'b', rsp, rop2 + ' · NDERR', 'e2', { kind: 'err' });
+      P(6, 's1', 'b', rsp, rop2 + ' · NDERR', 'e3', { kind: 'err' });
+      if (!w) return { br, bad, s, list, period: 8 };
+      P(7, 's1', 'o', 'dat', 'NCBWrData', 'd1');
+      P(8, 's2', 'o', 'dat', 'NCBWrData', 'd2');
+      P(9, 'fan', 'o', 'dat', 'NCBWrData', 'd3', { k: 2 });
+      return { br, bad, s, list, period: 11 };
+    }
+    const h4 = 4 + s;
+    if (s) P(4, 's3', 'o', 'req', rop, 'stall', { k: br, kind: 'stall' });
+    P(h4, 's3', 'o', 'req', rop, 'o4', { k: br });
+    P(h4 + 1, 's3', 'b', rsp, rop2, 'b1', { k: br });
+    P(h4 + 2, 'fan', 'b', rsp, rop2, 'b2', { k: br });
+    P(h4 + 3, 's2', 'b', rsp, rop2, 'b3');
+    P(h4 + 4, 's1', 'b', rsp, rop2, 'b4');
+    if (!w) return { br, bad, s, h4, list, period: h4 + 6 };
+    P(h4 + 5, 's1', 'o', 'dat', 'NCBWrData', 'd1');
+    P(h4 + 6, 's2', 'o', 'dat', 'NCBWrData', 'd2');
+    P(h4 + 7, 'fan', 'o', 'dat', 'NCBWrData', 'd3', { k: br });
+    P(h4 + 8, 's3', 'o', 'dat', 'NCBWrData', 'd4', { k: br });
+    return { br, bad, s, h4, list, period: h4 + 10 };
+  }
+
+  /* L3: RN-F0 asks for a line, RN-F1 may hold it. The home node snoops only if it has to, and reads
+     memory only if no cache is going to supply the data. */
+  evL3(st) {
+    const un = st.rq === 'unique', f1 = st.f1;
+    const snoop = f1 === 'UD' || (f1 === 'SC' && un);
+    const mem = f1 !== 'UD';
+    const rop = un ? 'ReadUnique' : 'ReadShared', sop = un ? 'SnpUnique' : 'SnpShared';
+    const resp = f1 === 'UD' ? 'SnpRespData' : 'SnpResp', rch = f1 === 'UD' ? 'dat' : 'rsp';
+    const list = [], P = this.mk(list);
+    P(1, 's1a', 'o', 'req', rop, 'q1');
+    P(2, 's2a', 'o', 'req', rop, 'q2');
+    P(3, 'fan', 'o', 'req', rop, 'q3');
+    if (mem) { P(4, 's3', 'o', 'req', 'ReadNoSnp', 'm1'); P(5, 's3', 'b', 'dat', 'CompData', 'm2'); }
+    let dT = 6;
+    if (snoop) {
+      P(4, 'fan', 'b', 'snp', sop, 'sn1');
+      P(5, 's2b', 'b', 'snp', sop, 'sn2');
+      P(6, 's1b', 'b', 'snp', sop, 'sn3');
+      P(7, 's1b', 'o', rch, resp, 'sr1');
+      P(8, 's2b', 'o', rch, resp, 'sr2');
+      P(9, 'fan', 'o', rch, resp, 'sr3');
+      dT = 10;
+    }
+    P(dT, 'fan', 'b', 'dat', 'CompData', 'cd1');
+    P(dT + 1, 's2a', 'b', 'dat', 'CompData', 'cd2');
+    P(dT + 2, 's1a', 'b', 'dat', 'CompData', 'cd3');
+    P(dT + 3, 's1a', 'o', 'rsp', 'CompAck', 'ca1');
+    P(dT + 4, 's2a', 'o', 'rsp', 'CompAck', 'ca2');
+    P(dT + 5, 'fan', 'o', 'rsp', 'CompAck', 'ca3');
+    /* Where each cache ends up. UD on a shared read is downgraded and the dirty data handed to the
+       home; on a unique read it is invalidated and ownership of the dirty line moves. */
+    const end = f1 === 'I' ? { a: 'UC', b: 'I' }
+      : f1 === 'SC' ? (un ? { a: 'UC', b: 'I' } : { a: 'SC', b: 'SC' })
+      : (un ? { a: 'UD', b: 'I' } : { a: 'SC', b: 'SC' });
+    return { list, period: dT + 7, snoop, mem, rop, sop, resp, rch, dT, un, f1, end };
+  }
+
+  /* L4: two transactions, TxnID 0 to SN-F0 and TxnID 1 to SN-F1, each a line of N DAT flits. One flit
+     per cycle on the shared requester-side wires; every flit is three hops from or to its memory. */
+  evL4(st) {
+    const w = st.mode === 'write';
+    const lenA = st.lenSwap ? 2 : 4, lenB = st.lenSwap ? 4 : 2;
+    const T = [
+      { id: 0, len: lenA, br: 0, addr: '0x8000_0000', base: '0x1F00_2A40', o: 0, sub: 'SN-F0', hn: 'HN-F0' },
+      { id: 1, len: lenB, br: 1, addr: '0xA000_0000', base: '0x00FF_1000', o: 1, sub: 'SN-F1', hn: 'HN-F1' },
+    ];
+    const list = [], P = this.mk(list);
+    const sz = (x) => (x.len === 4 ? '64B' : '32B');
+    const rop = (x) => (w ? (x.len === 4 ? 'WriteNoSnpFull' : 'WriteNoSnpPtl') : 'ReadNoSnp') + ' ' + sz(x);
+    T.forEach((x) => {
+      const b = 1 + x.o;
+      P(b, 's1', 'o', 'req', rop(x), 'req', { id: x.id });
+      P(b + 1, 's2', 'o', 'req', rop(x), 'req', { id: x.id });
+      P(b + 2, 'fan', 'o', 'req', rop(x), 'req', { id: x.id, k: x.br });
+      P(b + 3, 's3', 'o', 'req', rop(x), 'req', { id: x.id, k: x.br, hid: 16 + x.id });
+    });
+    const seq = [];
+    const pickFrom = (c, ready) => {
+      const aOk = seq.filter((z) => z.id === 0).length < lenA && c >= ready[0];
+      const bOk = seq.filter((z) => z.id === 1).length < lenB && c >= ready[1];
+      if (st.ooo) {
+        const last = seq.length ? seq[seq.length - 1].id : 1;
+        return last === 0 ? (bOk ? 1 : aOk ? 0 : null) : (aOk ? 0 : bOk ? 1 : null);
+      }
+      return aOk ? 0 : bOk ? 1 : null;
+    };
+    let ready, resp = null;
+    if (!w) {
+      ready = [5, 6];
+    } else {
+      const leave = st.ooo ? { 0: 7, 1: 6 } : { 0: 5, 1: 6 };
+      resp = { 0: leave[0] + 3, 1: leave[1] + 3 };
+      T.forEach((x) => {
+        const l = leave[x.id];
+        P(l, 's3', 'b', 'rsp', 'CompDBIDResp', 'resp', { id: x.id, k: x.br });
+        P(l + 1, 'fan', 'b', 'rsp', 'CompDBIDResp', 'resp', { id: x.id, k: x.br });
+        P(l + 2, 's2', 'b', 'rsp', 'CompDBIDResp', 'resp', { id: x.id });
+        P(l + 3, 's1', 'b', 'rsp', 'CompDBIDResp', 'resp', { id: x.id });
+      });
+      ready = [resp[0], resp[1]];
+    }
+    let c = Math.min(ready[0], ready[1]);
+    while (seq.filter((z) => z.id === 0).length < lenA || seq.filter((z) => z.id === 1).length < lenB) {
+      const pk = pickFrom(c, ready);
+      if (pk !== null) {
+        const n = seq.filter((z) => z.id === pk).length, x = T[pk];
+        seq.push({ id: pk, beat: n, c, last: n + 1 === x.len });
+      }
+      c++;
+    }
+    seq.forEach((q) => {
+      const x = T[q.id];
+      const lab = (w ? 'NCBWrData' : 'CompData') + ' · DataID ' + q.beat;
+      const ex = { id: q.id, beat: q.beat, last: q.last, len: x.len };
+      if (!w) {
+        P(q.c, 's3', 'b', 'dat', lab, 'beat', Object.assign({ k: x.br }, ex));
+        P(q.c + 1, 'fan', 'b', 'dat', lab, 'beat', Object.assign({ k: x.br }, ex));
+        P(q.c + 2, 's2', 'b', 'dat', lab, 'beat', ex);
+        P(q.c + 3, 's1', 'b', 'dat', lab, 'beat', ex);
+      } else {
+        P(q.c, 's1', 'o', 'dat', lab, 'beat', ex);
+        P(q.c + 1, 's2', 'o', 'dat', lab, 'beat', ex);
+        P(q.c + 2, 'fan', 'o', 'dat', lab, 'beat', Object.assign({ k: x.br }, ex));
+        P(q.c + 3, 's3', 'o', 'dat', lab, 'beat', Object.assign({ k: x.br }, ex));
+      }
+    });
+    const lastC = Math.max.apply(null, seq.map((q) => q.c));
+    const done = {};
+    T.forEach((x) => {
+      const mine = seq.filter((q) => q.id === x.id);
+      done[x.id] = Math.max.apply(null, mine.map((q) => q.c)) + 3;
+    });
+    return { w, lenA, lenB, T, A: T[0], B: T[1], list, seq, resp, done, period: lastC + 3 + 2, ooo: st.ooo };
+  }
+
+  events(st) {
+    const cur = st || this.state;
+    if (cur.level === 'L4') return this.evL4(cur);
+    if (cur.level === 'L3') return this.evL3(cur);
+    if (cur.level === 'L2') return this.evL2(cur);
+    return this.evL1(cur);
+  }
+
+  actAt(list, t) {
+    const m = {};
+    list.forEach((ev) => {
+      if (ev.t !== t) return;
+      const key = ev.sp + (ev.k !== undefined ? ev.k : '');
+      (m[key] = m[key] || {})[wid(ev.ch, ev.d)] = ev;
+    });
+    return m;
+  }
+  evAt(list, t, f) { return list.filter((ev) => ev.t === t && (!f || f(ev)))[0]; }
+  has(m, key) { return !!m[key] && Object.keys(m[key]).length > 0; }
+  anyOn(m, keys, d) {
+    return keys.some((k) => m[k] && Object.keys(m[k]).some((w) => !d || (d === 'o' ? /o$|^req$/.test(w) : /i$|^snp$/.test(w))));
+  }
+
+  /* Wire styling shared by every scene. */
+  colOf(ev, base) { return !ev ? GREY : ev.kind === 'err' ? RED : ev.kind === 'stall' ? AMBER : (base || COL[ev.ch]); }
+  wireOf(ev, base, mk) {
+    const k = ev ? ev.kind : null;
+    return {
+      sw: ev ? 2.2 : 1.6,
+      stroke: this.colOf(ev, base),
+      dash: ev ? '7 7' : 'none',
+      marker: 'url(#arw-' + (k === 'err' ? 'err' : k === 'stall' ? 'stall' : k === 'on' ? (mk || ev.ch) : 'idle') + ')',
+    };
+  }
+  labOf(ev, name) {
+    if (!ev) return name;
+    return (ev.kind === 'stall' ? ev.ch.toUpperCase() + ' · no L-credit' : ev.ch.toUpperCase() + ' ' + ev.op);
+  }
+
+  /* ---------------------------------------------------------------- trace text */
+  traceL1(t) {
+    const e = this.events(), a = this.addr(), w = this.state.mode === 'write';
+    if (t === 0) return { cycle: 0, state: 'IDLE', color: IDLE, text: e.bad
+      ? 'Link idle. ' + a + ' is armed, but it matches no region in the CMN-700 address map.'
+      : 'Link idle. No flit is pending on any channel, and every sender holds the credits it was given when the link came up.' };
+    const ev = this.evAt(e.list, t);
+    if (!ev) return { cycle: t, state: 'IDLE', color: IDLE, text: e.bad
+      ? 'Finished with an error response. Every request is answered: an unanswered one would leave the requester waiting forever.'
+      : 'Transaction finished. The link returns to idle until the next request flit is issued.' };
+    const col = this.colOf(ev), nm = ev.ch.toUpperCase();
+    const X = {
+      rq: w
+        ? 'REQ flit leaves the RN-F: WriteNoSnpFull, ADDR = ' + a + '. It carries no data. In CHI the data waits until the target has said where to put it. The RN-F could send this only because it held a credit: there is no READY to wait for.'
+        : 'REQ flit leaves the RN-F: ReadNoSnp, ADDR = ' + a + ', one TxnID. The RN-F could send it only because it held a link credit. There is no READY to wait for.',
+      stall: 'The CMN-700 holds the REQ flit: SN-F0 has not returned a link credit, so there is nowhere to put it. One wait cycle. The other channels have credits of their own and are untouched.',
+      rqS: 'SN-F0 has a credit for it, so the ' + (w ? 'WriteNoSnpFull' : 'ReadNoSnp') + ' flit crosses to the memory controller. The credit the RN-F spent comes back once the CMN-700 has forwarded the flit.',
+      cdS: 'SN-F0 returns CompData on DAT: the line, tagged with the same TxnID. A response carries no address, so the TxnID is the only thing that says which request this answers.',
+      cdM: 'CompData reaches the RN-F, RespErr = OK, data = ' + this.rdata() + '. The read is complete. No CompAck is needed: a non-snooping read granted nothing that has to be confirmed.',
+      rsS: 'SN-F0 answers on RSP with CompDBIDResp: Comp, meaning the write is ordered, and DBID, naming the buffer it has reserved for the data.',
+      rsM: 'CompDBIDResp reaches the RN-F. The DBID in it is what the data flit will carry as its TxnID, and the RN-F may not send the data until it has it.',
+      wdM: e.bad
+        ? 'The RN-F sends NCBWrData anyway: it was given a DBID, so the data phase still happens. The interconnect discards it. Nothing is mapped here and SN-F0 never saw the address.'
+        : 'NCBWrData leaves the RN-F on DAT, ' + WDATA + ', carrying the DBID as its TxnID. Data was held back until now: a write needs a buffer before a single flit of data moves.',
+      wdS: 'NCBWrData crosses to SN-F0 and the write is complete. There is no response after the data: CompDBIDResp already told the RN-F everything it needed.',
+      e1: w
+        ? 'The CMN-700 matched no region and answers in place of a memory: CompDBIDResp with RespErr = NDERR. The DBID is still granted, so the data still has to be sent.'
+        : 'The CMN-700 matched no region and answers in place of a memory: CompData with RespErr = NDERR and undefined data. A requester cannot withdraw a request, so it must be answered.',
+    };
+    const S = { rq: nm, stall: nm + ' stall', rqS: nm, cdS: nm, cdM: nm, rsS: nm, rsM: nm, wdM: nm, wdS: nm, e1: nm + ' · NDERR' };
+    return { cycle: t, state: S[ev.key], color: col, text: X[ev.key] };
+  }
+
+  traceL2(t) {
+    const e = this.events(), a = this.addr(), w = this.state.mode === 'write';
+    const br = e.br, hn = 'HN-F' + br, sub = br === 1 ? 'SN-F1' : 'SN-F0';
+    const region = br === 1 ? '0xA000_0000 – 0xAFFF_FFFF' : '0x8000_0000 – 0x8FFF_FFFF';
+    if (t === 0) return { cycle: 0, state: 'IDLE', color: IDLE, text: 'Mesh idle. ' + a + ' is armed at the CPU; nothing has been issued, so no address has been looked up.' };
+    const ev = this.evAt(e.list, t);
+    if (!ev) return { cycle: t, state: 'IDLE', color: IDLE, text: e.bad
+      ? 'Finished with an error response. The unmapped request was answered, and every tracker slot it used is free.'
+      : 'Transaction finished. Every link is idle and the requester’s port is free.' };
+    const col = this.colOf(ev), nm = ev.ch.toUpperCase();
+    const rn = w ? 'CompDBIDResp' : 'CompData';
+    const X = {
+      o1: nm + ' ' + ev.op + ' crosses the requester’s link to XP0, spending one link credit. The address has been captured, not yet looked at.',
+      o2: e.bad
+        ? 'XP0 compares ' + a + ' against the RN-SAM regions and matches neither, so it stamps the default target’s TgtID on the flit. The lookup happens here, once.'
+        : 'XP0 looks ' + a + ' up in the RN-SAM, matches ' + hn + ' (' + region + ') and stamps TgtID = ' + hn + ' on the flit. After this nothing decodes the address again: the mesh routes on TgtID.',
+      o3: e.bad
+        ? 'The mesh routes the flit to the default target by its TgtID. HN-F0 and HN-F1 never saw it.'
+        : 'The mesh routes the flit by its TgtID, hop by hop, to ' + hn + '. Routing is by TgtID, not address. ' + hn + ' allocates a tracker slot for the request.',
+      stall: hn + ' is ready to issue the request to ' + sub + ' but holds no link credit for it. One wait cycle. Only this link waits: the requester’s port, the mesh and the other home node are untouched.',
+      o4: hn + ' issues its own ' + ev.op + ' to ' + sub + ': a new flit with ' + hn + '’s SrcID and a TxnID of its own. A home node is a node, not a mux. It ends the request and starts another.',
+      b1: sub + ' returns ' + rn + ' to ' + hn + ', the node that asked, tagged with ' + hn + '’s TxnID rather than the CPU’s.',
+      b2: hn + ' answers the CPU: it restores the CPU’s TxnID, sets TgtID to the RN-F and sends ' + rn + ' back toward the mesh. This is the second request it has retired, not a wire passing through.',
+      b3: 'The mesh carries ' + rn + ' back to XP0 by TgtID. Responses have no arbitration on the return path at this level.',
+      b4: w
+        ? 'CompDBIDResp reaches the RN-F with a DBID. The write is ordered, but no data has moved yet: that waits for this flit.'
+        : 'CompData reaches the RN-F, RespErr = OK, data = ' + this.rdata() + '. Nine cycles in all: out through XP0, the mesh and ' + hn + ', the memory, and back the same way.',
+      d1: 'NCBWrData leaves the RN-F on DAT with the DBID as its TxnID, ' + WDATA + '. It enters the mesh at XP0 with the same TgtID.',
+      d2: 'The mesh carries the data flit toward ' + (e.bad ? 'the default target' : hn) + ', routed by TgtID like any other flit.',
+      d3: e.bad
+        ? 'The default target absorbs the NCBWrData flit. Nothing was written: the address matched no region.'
+        : hn + ' receives the data and forwards it to ' + sub + ', which it has a credit for.',
+      d4: sub + ' accepts the write data. The write is complete; there is no response after the data.',
+      e1: 'The default target answers: ' + rn + ' with RespErr = NDERR' + (w ? '' : ' and undefined data') + '. No home node or memory was involved.',
+      e2: 'The mesh carries the error response back to XP0 by TgtID.',
+      e3: 'The error response reaches the RN-F: RespErr = NDERR. The request is complete, an error is still a completion, and the port is free.',
+    };
+    const S = { o1: nm, o2: e.bad ? 'SAM · no match' : 'SAM · ' + hn, o3: nm + ' · routed', stall: nm + ' stall', o4: nm + ' · ' + hn, b1: nm, b2: nm, b3: nm, b4: nm, d1: nm, d2: nm, d3: nm, d4: nm, e1: nm + ' · NDERR', e2: nm + ' · NDERR', e3: nm + ' · NDERR' };
+    return { cycle: t, state: S[ev.key], color: col, text: X[ev.key] };
+  }
+
+  traceL3(t) {
+    const e = this.events(), st = this.state;
+    const un = e.un, f1 = e.f1;
+    if (t === 0) return { cycle: 0, state: 'IDLE', color: IDLE, text: 'Mesh idle. RN-F0 is armed with a ' + e.rop + ' for 0x8000_0000 and RN-F1 holds that line in ' + f1 + (e.snoop ? ' — so the home node will have to snoop it before it can answer.' : e.f1 === 'I' ? ' — no copy, so there is nobody to snoop.' : ' — a clean copy, which a shared read does not disturb.') };
+    const ev = this.evAt(e.list, t);
+    if (!ev) return { cycle: t, state: 'IDLE', color: IDLE, text: 'Transaction finished. RN-F0 holds the line in ' + e.end.a + ' and RN-F1 in ' + e.end.b + '. The tracker slot in HN-F0 is free.' };
+    const col = this.colOf(ev), nm = ev.ch.toUpperCase();
+    const stateRn = e.end.a;
+    const X = {
+      q1: nm + ' ' + e.rop + ' leaves RN-F0. ' + (un ? 'ReadUnique asks for the line in a state no other cache may share, because it is about to write.' : 'ReadShared asks for a readable copy; other caches may keep theirs.'),
+      q2: 'XP0 looks the address up in its RN-SAM, stamps TgtID = HN-F0 and puts the flit on the mesh.',
+      q3: 'HN-F0 receives the request and allocates a tracker slot. It checks its snoop filter: ' + (e.f1 === 'I' ? 'no cache holds the line, so no snoop is needed.' : e.f1 === 'SC' ? (un ? 'RN-F1 holds a copy and this request will make it stale, so RN-F1 has to be invalidated.' : 'RN-F1 holds a clean copy, which a shared read leaves alone, so no snoop is needed.') : 'RN-F1 holds the only, modified copy, so memory is stale and RN-F1 has to be snooped.'),
+      m1: 'HN-F0 reads memory in parallel with the snoop: its own ReadNoSnp goes to SN-F0. Memory is the source of the data unless a snoop turns out to supply it.',
+      m2: 'SN-F0 returns CompData to HN-F0.' + (e.snoop ? ' HN-F0 cannot pass it on yet: it has to wait for the snoop response first.' : ' Nothing else is outstanding, so HN-F0 can answer RN-F0 next.'),
+      sn1: 'HN-F0 sends ' + e.sop + ' on the SNP channel to RN-F1. SNP only ever runs from a home node to a requester.',
+      sn2: 'The mesh carries the snoop to XP1 by TgtID. This is the extra round trip a coherent read pays when another cache holds the line.',
+      sn3: e.sop + ' reaches RN-F1. It looks the line up in its cache and decides what to do with it.',
+      sr1: f1 === 'UD'
+        ? 'RN-F1 holds the line Unique Dirty, so it answers with data: SnpRespData on DAT, ' + (un ? 'and moves to I. Ownership of the dirty line is on its way to RN-F0.' : 'and moves to SC. The dirty data is handed to the home node so memory is not left stale.')
+        : 'RN-F1 holds a clean copy, so it answers on RSP with SnpResp and moves to I. No data is needed: memory already has it.',
+      sr2: 'The mesh carries the snoop response back toward HN-F0.',
+      sr3: 'HN-F0 receives the snoop response' + (f1 === 'UD' ? ' with the data' : '') + '. Every snoop it sent has now been answered, so it is free to complete RN-F0.',
+      cd1: 'HN-F0 sends CompData to RN-F0 on DAT with Resp = ' + stateRn + ', granting the state the line may be held in. ' + (f1 === 'UD' ? 'The data came from RN-F1’s cache, not from memory.' : 'The data came from memory.'),
+      cd2: 'The mesh carries CompData to XP0.',
+      cd3: 'CompData reaches RN-F0: it now holds the line in ' + stateRn + '.',
+      ca1: 'RN-F0 sends CompAck on RSP. A coherent read is not finished when the data arrives: the requester confirms it, and only then may the home node let anyone else touch the line.',
+      ca2: 'The mesh carries CompAck back to the home node.',
+      ca3: 'CompAck reaches HN-F0, which retires the tracker slot. Until now a second request for this line would have had to wait.',
+    };
+    const S = { q1: nm + ' ' + e.rop, q2: 'SAM · HN-F0', q3: 'SNOOP FILTER', m1: 'REQ · SN-F0', m2: 'DAT · SN-F0', sn1: 'SNP', sn2: 'SNP', sn3: 'SNP · RN-F1', sr1: nm + ' ' + e.resp, sr2: nm, sr3: nm + ' · all snoops back', cd1: 'DAT · ' + stateRn, cd2: 'DAT', cd3: 'DAT · ' + stateRn, ca1: 'RSP CompAck', ca2: 'RSP', ca3: 'TRACKER FREED' };
+    return { cycle: t, state: S[ev.key], color: col, text: X[ev.key] };
+  }
+
+  traceL4(t) {
+    const s = this.events(), w = s.w;
+    const nm = (id) => 'TxnID ' + id;
+    const flits = (x) => x.len + ' DAT flit' + (x.len > 1 ? 's' : '');
+    if (t === 0) return { cycle: 0, state: 'IDLE', color: IDLE,
+      text: 'Nothing issued. Two ' + (w ? 'writes' : 'reads') + ' are armed: ' + nm(0) + ' is ' + (s.lenA === 4 ? '64B' : '32B') + ' at ' + s.A.addr + ' in SN-F0, ' + nm(1) + ' is ' + (s.lenB === 4 ? '64B' : '32B') + ' at ' + s.B.addr + ' in SN-F1. One TxnID each, so the interconnect may answer them in either order.' };
+    const ev = this.evAt(s.list, t, (x) => x.sp === 's1');
+    const evAny = this.evAt(s.list, t);
+    if (ev && ev.key === 'req') return { cycle: t, state: 'REQ ' + nm(ev.id), color: C_REQ,
+      text: ev.id === 0
+        ? 'REQ ' + ev.op + ' with TxnID = 0, ADDR = ' + s.A.addr + '. One request flit describes the whole line; ' + flits(s.A) + ' follow on DAT.'
+        : 'The second request is accepted the very next cycle with TxnID = 1. The requester does not wait for TxnID 0 to finish: two outstanding, told apart only by their TxnIDs.' };
+    if (ev && ev.key === 'resp') return { cycle: t, state: 'RSP · ' + nm(ev.id), color: C_RSP,
+      text: 'CompDBIDResp for ' + nm(ev.id) + ' reaches the requester with a DBID. It carries no address: the TxnID is the only thing saying which write this is. The data flits may go now.'
+        + (s.ooo && ev.id === 1 ? ' It beat TxnID 0’s response even though it was issued second: different TxnIDs may complete in any order.' : '') };
+    if (ev && ev.key === 'beat') {
+      const x = ev.id === 0 ? s.A : s.B;
+      const done = ev.last;
+      if (!w) return { cycle: t, state: 'DAT ' + nm(ev.id) + ' · DataID ' + ev.beat, color: C_DAT,
+        text: 'CompData flit ' + (ev.beat + 1) + ' of ' + x.len + ' for ' + nm(ev.id) + ': ' + this.hexAdd(x.base, ev.beat * 16) + ', DataID = ' + ev.beat + '.'
+          + (done ? ' It is the last flit of its line, so this TxnID is complete and may be reused.' : '')
+          + (s.ooo && !done ? ' The flits of TxnID 0 and TxnID 1 are interleaved on the same channel. TxnID says which line, DataID says which part of it.' : '') };
+      return { cycle: t, state: 'DAT ' + nm(ev.id) + ' · DataID ' + ev.beat, color: C_DAT,
+        text: 'NCBWrData flit ' + (ev.beat + 1) + ' of ' + x.len + ' for ' + nm(ev.id) + ': ' + this.hexAdd(WDATA, ev.beat * 16) + '. Every flit carries its TxnID, so'
+          + (s.ooo ? ' here the two writes are interleaved flit by flit. AXI4 forbids that: it has no WID. CHI allows it.' : ' the flits of two writes could be interleaved; here ' + nm(0) + ' happens to go first.')
+          + (done ? ' This was the last flit of its line.' : '') };
+    }
+    const toSn = (id) => (id === 0 ? 'SN-F0' : 'SN-F1');
+    const reqAt3 = s.list.filter((x) => x.t === t && x.sp === 'fan' && x.key === 'req')[0];
+    if (reqAt3) return { cycle: t, state: 'REQ · HN-F' + reqAt3.k, color: C_REQ, text: nm(reqAt3.id) + '’s request reaches HN-F' + reqAt3.k + ', which allocates a tracker slot. Its own request to ' + toSn(reqAt3.id) + ' will carry a TxnID of the home node’s choosing, not this one.' };
+    const reqAt4 = s.list.filter((x) => x.t === t && x.sp === 's3' && x.key === 'req')[0];
+    if (reqAt4) return { cycle: t, state: 'REQ · ' + toSn(reqAt4.id), color: C_REQ, text: 'HN-F' + reqAt4.k + ' issues its own request to ' + toSn(reqAt4.id) + ' with TxnID 0x' + reqAt4.hid.toString(16).toUpperCase().padStart(2, '0') + ', its own. The CPU’s TxnID ' + reqAt4.id + ' is restored on the way back.' };
+    if (evAny) return { cycle: t, state: w ? 'IN FLIGHT' : 'IN FLIGHT', color: C_DAT,
+      text: (w ? 'The write data' : 'The read data') + ' is crossing the interconnect — three hops between the memory and the requester’s port, so nothing lands on the port this cycle.' };
+    const waiting = w && t <= Math.max(s.resp[0], s.resp[1]);
+    return { cycle: t, state: waiting ? 'WAITING FOR RSP' : 'IDLE', color: waiting ? C_RSP : IDLE,
+      text: waiting ? 'Both requests are out and the requester is waiting for DBIDs. It may not send any write data until it holds one.' : 'Both ' + (w ? 'writes' : 'reads') + ' are complete: ' + flits(s.A) + ' on TxnID 0 and ' + flits(s.B) + ' on TxnID 1.' + (s.ooo ? ' TxnID 1 finished first even though it was issued second.' : ' In order, because that is how the memories were served: CHI does not require it.') };
+  }
+
+  traceFor(t) {
+    const l = this.state.level;
+    if (l === 'L4') return this.traceL4(t);
+    if (l === 'L3') return this.traceL3(t);
+    if (l === 'L2') return this.traceL2(t);
+    return this.traceL1(t);
+  }
+
+  tick = () => {
+    const next = (this.state.t + 1) % this.events().period;
+    this.setState((s) => ({ t: next, trace: s.trace.concat([this.traceFor(next)]).slice(-14) }));
+  };
+
+  run = () => {
+    if (this.state.running) { clearInterval(this.timer); this.timer = null; this.setState({ running: false }); return; }
+    this.timer = setInterval(this.tick, 720);
+    this.setState({ running: true });
+  };
+
+  reset = () => {
+    if (this.timer) { clearInterval(this.timer); this.timer = null; }
+    this.setState({ t: 0, running: false, trace: [] });
+  };
+
+  patch = (o) => { this.reset(); this.setState(o); };
+
+  /* Waveform geometry. Single-bit rows are step lines; multi-bit buses are drawn the way a waveform
+     viewer draws them: one hexagon per run of held value, with a dashed mid line where not driven. */
+  waveGeom(rowSpec, cyc, t) {
+    const CELL = 92, HI = 3, LO = 23, MID = 13, TW = 5;
+    const tint = (c) => c.replace(')', ' / 0.16)');
+    const waveRows = rowSpec.map((row) => {
+      const paths = [];
+      const texts = [];
+      const col = row.color || 'oklch(0.68 0.008 258)';
+      if (row.kind === 'clk') {
+        let d = '';
+        for (let i = 0; i < cyc; i++) {
+          const x0 = i * CELL, xm = x0 + CELL / 2, x1 = x0 + CELL;
+          d += 'M' + x0 + ',' + LO + ' L' + x0 + ',' + HI + ' L' + xm + ',' + HI + ' L' + xm + ',' + LO + ' L' + x1 + ',' + LO + ' ';
+        }
+        paths.push({ d, fill: 'none', stroke: 'oklch(0.42 0.012 258)', dash: 'none' });
+      } else if (row.kind === 'bus') {
+        let i = 0;
+        while (i < cyc) {
+          const v = row.values[i];
+          let j = i;
+          while (j + 1 < cyc && row.values[j + 1] === v) j++;
+          const x0 = i * CELL, x1 = (j + 1) * CELL;
+          if (v === '' || v === undefined || v === null) {
+            paths.push({ d: 'M' + x0 + ',' + MID + ' H' + x1, fill: 'none', stroke: 'oklch(0.34 0.01 258)', dash: '3 4' });
+          } else {
+            paths.push({
+              d: 'M' + x0 + ',' + MID + ' L' + (x0 + TW) + ',' + HI + ' H' + (x1 - TW) + ' L' + x1 + ',' + MID + ' L' + (x1 - TW) + ',' + LO + ' H' + (x0 + TW) + ' Z',
+              fill: tint(col), stroke: col, dash: 'none',
+            });
+            texts.push({ l: x0, w: x1 - x0, v, fill: col });
+          }
+          i = j + 1;
+        }
+      } else {
+        let d = '';
+        for (let i = 0; i < cyc; i++) {
+          const high = row.values[i] === 1;
+          const y = high ? HI : LO;
+          const x0 = i * CELL;
+          if (i > 0 && (row.values[i - 1] === 1) !== high) d += 'M' + x0 + ',' + (high ? LO : HI) + ' L' + x0 + ',' + y + ' ';
+          d += 'M' + x0 + ',' + y + ' H' + (x0 + CELL) + ' ';
+        }
+        paths.push({ d, fill: 'none', stroke: col, dash: 'none' });
+      }
+      return { name: row.name, color: col, w: cyc * CELL, paths, texts };
+    });
+    const waveHdr = Array.from({ length: cyc }, (_, i) => ({
+      label: 'T' + i, color: i === t ? CHI : 'oklch(0.48 0.01 258)',
+    }));
+    return { waveRows, waveHdr };
+  }
+
+  /* Waveform rows read straight off the event list, so they can never disagree with the canvas. */
+  wv(list, cyc, t) {
+    const bit = (f) => Array.from({ length: cyc }, (_, i) => (f(i) ? 1 : 0));
+    const bus = (f) => Array.from({ length: cyc }, (_, i) => f(i) || '');
+    const at = (i, p) => list.filter((ev) => ev.t === i && p(ev))[0];
+    return {
+      flitv: (name, color, p) => ({ name, kind: 'bit', color, values: bit((i) => !!at(i, (ev) => p(ev) && ev.kind === 'on')) }),
+      flit: (name, color, p, f) => ({ name, kind: 'bus', color, values: bus((i) => { const ev = at(i, (x) => p(x) && x.kind !== 'stall'); return ev ? (f ? f(ev) : ev.op) : ''; }) }),
+      pulse: (name, color, f) => ({ name, kind: 'bit', color, values: bit(f) }),
+      bus: (name, color, f) => ({ name, kind: 'bus', color, values: bus(f) }),
+      geo: (rows) => this.waveGeom(rows, cyc, t),
+    };
+  }
+
+  /* ---------------------------------------------------------------- scenes */
+  sceneL1() {
+    const st = this.state, t = st.t, e = this.events(), w = st.mode === 'write', a = this.addr();
+    const A = this.actAt(e.list, t), L = A.L || {}, R = A.R || {};
+    const outE = [], backE = [], labels = [], pads = [];
+    CHANS.forEach((c) => {
+      const y = L1Y[c.id], back = c.dir === 'back', bucket = back ? backE : outE;
+      const span = (ev, xl, xr, lx) => {
+        bucket.push(Object.assign({ d: back ? 'M' + xr + ',' + y + ' H' + xl : 'M' + xl + ',' + y + ' H' + xr }, this.wireOf(ev, c.color, c.mk)));
+        const col = this.colOf(ev, c.color);
+        pads.push({ x: xl - 2.5, y: y - 3, fill: col }, { x: xr - 2.5, y: y - 3, fill: col });
+        labels.push({ x: lx, y: y - 15, label: this.labOf(ev, c.name), color: ev ? col : DIM });
+      };
+      span(L[c.id], CPU_R, CMN_L, 196);
+      if (SN4.indexOf(c.id) >= 0) span(R[c.id], CMN_R, SNF_L, 586);
+    });
+    const anyL = Object.keys(L).length > 0, anyR = Object.keys(R).length > 0;
+    const stalling = Object.keys(R).some((k) => R[k].kind === 'stall');
+    const bad = e.bad;
+    const nodes = [
+      {
+        key: 'cpu', label: 'CPU', sub: 'Cortex-A class · RN-F requester', range: 'one request outstanding',
+        accent: CHI, width: 186, height: BLK_H, x: 0, y: BLK_Y, selected: st.sel === 'cpu',
+        state: (w ? 'WRITE' : 'READ') + ' ' + a, stateColor: anyL ? CHI : IDLE,
+        onClick: () => this.setState({ sel: 'cpu' }),
+        controls: [
+          { label: 'READ', on: !w, color: C_DAT, onClick: () => this.patch({ mode: 'read', sel: 'cpu' }) },
+          { label: 'WRITE', on: w, color: C_REQ, onClick: () => this.patch({ mode: 'write', sel: 'cpu' }) },
+        ],
+      },
+      {
+        key: 'cmn', label: 'CMN-700', sub: 'CoreLink coherent mesh', range: '1 RN-F port → 1 SN-F port · packets',
+        accent: CHI, width: 216, height: BLK_H, x: CMN_L, y: BLK_Y, selected: st.sel === 'cmn',
+        state: bad && anyL ? 'no region match · NDERR' : anyL || anyR ? 'RN-F port → SN-F port' : 'no flit in flight',
+        stateColor: bad && anyL ? RED : anyL || anyR ? CHI : IDLE,
+        onClick: () => this.setState({ sel: 'cmn' }), controls: [],
+      },
+      {
+        key: 'snf0', label: 'SN-F0', sub: 'DMC-620 · DRAM controller', range: '0x8000_0000 – 0x8FFF_FFFF',
+        accent: CHI, width: 190, height: BLK_H, x: SNF_L, y: BLK_Y, selected: st.sel === 'snf0',
+        state: bad ? 'not addressed'
+          : stalling ? 'withholding L-credit'
+          : R.dati ? 'TXDAT · CompData'
+          : R.rspi ? 'TXRSP · CompDBIDResp'
+          : R.req ? 'RXREQ · accepted'
+          : R.dato ? 'RXDAT · NCBWrData' : 'idle',
+        stateColor: bad ? IDLE : stalling ? AMBER : R.dati || R.dato ? C_DAT : R.rspi ? C_RSP : R.req ? C_REQ : IDLE,
+        onClick: () => this.setState({ sel: 'snf0' }),
+        controls: bad ? [] : [{ label: 'NO CREDIT 1 CLK', on: st.stall, color: AMBER, onClick: () => this.patch({ stall: !st.stall, sel: 'snf0' }) }],
+      },
+    ];
+    const live = CHANS.filter((c) => L[c.id] || R[c.id]).map((c) => c.name);
+    const phase = live.length ? live.filter((x, i) => live.indexOf(x) === i).join(' · ') : 'IDLE';
+    const cyc = e.period, wv = this.wv(e.list, cyc, t);
+    const onL = (ch) => (ev) => ev.sp === 'L' && ev.ch === ch, onR = (ch) => (ev) => ev.sp === 'R' && ev.ch === ch;
+    const reqL = e.list.filter((x) => x.key === 'rq')[0].t;
+    const fwd = e.list.filter((x) => x.key === 'rqS')[0];
+    const credBack = fwd ? fwd.t : reqL + 1;
+    const credAt = fwd ? fwd.t - 1 : -1;
+    const hit = (i, p) => e.list.some((ev) => ev.t === i && p(ev));
+    const respCol = bad ? RED : C_RSP;
+    const rows = w
+      ? [
+          { name: 'CLK', kind: 'clk' },
+          wv.flitv('TXREQFLITV · RN-F', C_REQ, onL('req')),
+          wv.flit('REQ Opcode', C_REQ, onL('req')),
+          wv.bus('REQ Addr', PAY, (i) => (hit(i, onL('req')) ? a : '')),
+          wv.bus('REQ TxnID', AMBER, (i) => (hit(i, onL('req')) ? '0x01' : '')),
+          wv.pulse('RXREQLCRDV · RN-F', C_REQ, (i) => i === credBack),
+          wv.flitv('TXREQFLITV · CMN', C_REQ, onR('req')),
+          wv.pulse('RXREQLCRDV · SN-F', C_REQ, (i) => i === credAt),
+          wv.flitv('RXRSPFLITV · RN-F', respCol, (ev) => ev.sp === 'L' && ev.ch === 'rsp'),
+          wv.flit('RSP Opcode', respCol, (ev) => ev.sp === 'L' && ev.ch === 'rsp'),
+          wv.bus('RSP DBID', AMBER, (i) => (hit(i, (ev) => ev.sp === 'L' && ev.ch === 'rsp') ? '0x05' : '')),
+          wv.flitv('TXDATFLITV · RN-F', C_DAT, onL('dat')),
+          wv.flit('DAT Opcode', C_DAT, onL('dat')),
+          wv.bus('DAT TxnID', AMBER, (i) => (hit(i, onL('dat')) ? '0x05' : '')),
+          wv.bus('DAT Data', PAY, (i) => (hit(i, onL('dat')) ? WDATA : '')),
+        ]
+      : [
+          { name: 'CLK', kind: 'clk' },
+          wv.flitv('TXREQFLITV · RN-F', C_REQ, onL('req')),
+          wv.flit('REQ Opcode', C_REQ, onL('req')),
+          wv.bus('REQ Addr', PAY, (i) => (hit(i, onL('req')) ? a : '')),
+          wv.bus('REQ TxnID', AMBER, (i) => (hit(i, onL('req')) ? '0x01' : '')),
+          wv.pulse('RXREQLCRDV · RN-F', C_REQ, (i) => i === credBack),
+          wv.flitv('TXREQFLITV · CMN', C_REQ, onR('req')),
+          wv.pulse('RXREQLCRDV · SN-F', C_REQ, (i) => i === credAt),
+          wv.flitv('RXDATFLITV · RN-F', bad ? RED : C_DAT, onL('dat')),
+          wv.flit('DAT Opcode', bad ? RED : C_DAT, onL('dat'), (ev) => ev.op.split(' ')[0]),
+          wv.bus('DAT TxnID', AMBER, (i) => (hit(i, onL('dat')) ? '0x01' : '')),
+          wv.bus('DAT RespErr', bad ? RED : C_DAT, (i) => (hit(i, onL('dat')) ? (bad ? 'NDERR' : 'OK') : '')),
+          wv.bus('DAT Data', bad ? RED : PAY, (i) => (hit(i, onL('dat')) ? (bad ? 'undefined' : this.rdata()) : '')),
+        ];
+    const geo = wv.geo(rows);
+    return {
+      cw: 940, ch: 262,
+      topoLabel: 'TOPOLOGY · click a block',
+      canvasNote: 'Six flit wires leave the requester: REQ, RSP and DAT run out, RSP, DAT and SNP come back. The memory side has four, because a subordinate node has no SNP port. A channel that takes no part stays grey and never moves: a read uses only REQ out and DAT back, and SNP stays grey until L3. L2 opens the interconnect up.',
+      canvasNote2: '',
+      nodes, outEdges: outE, backEdges: backE, edgeLabels: labels, pads,
+      crumbs: [
+        { label: 'CPU', color: CHI, active: anyL },
+        { label: 'CMN-700', color: CHI, active: anyL || anyR },
+        { label: bad ? 'no region' : 'SN-F0', color: bad ? RED : CHI, active: bad ? t >= 2 && anyL : anyR },
+      ],
+      statusLine: 'L1 · CHI',
+      statusNote: (w ? 'WRITE ' : 'READ ') + a + (bad ? ' → no region · NDERR' : ' → SN-F0'),
+      clock: { cycle: t, phase, running: st.running, onStep: this.tick, onRun: this.run, onReset: this.reset },
+      phaseLine: 'T' + t + ' · ' + phase + (e.s ? ' · credit withheld' : ''),
+      decodeText: !anyL && !anyR
+        ? 'Link idle. No flit is pending, so the system address map has nothing to look up.'
+        : bad
+        ? a + ' matches no region: SN-F0 covers 0x8000_0000 – 0x8FFF_FFFF and there is no other. The CMN-700 answers in its place with RespErr = NDERR, because a requester has no way to withdraw a request once it has been issued.'
+        : a + ' matches SN-F0 (0x8000_0000 – 0x8FFF_FFFF), so the CMN-700 stamps its TgtID on the flit and delivers it to the SN-F port. One memory, so there is no choice to make and no default target yet.',
+      waveScope: 'REQUESTER PORT AND MEMORY PORT',
+      waveRows: geo.waveRows, waveHdr: geo.waveHdr,
+      waveRev: (w ? 'WRITE · ONE LINE' : 'READ · ONE LINE') + (bad ? ' · NDERR' : ''),
+      hasWho: false, whoChips: [], showRegs: true, hasFlight: false, flightRows: [],
+      regTitle: 'TARGET ADDRESS · click to target',
+    };
+  }
+
+  sceneL2() {
+    const st = this.state, t = st.t, e = this.events(), G = G2, w = st.mode === 'write', a = this.addr();
+    const A = this.actAt(e.list, t), br = e.br, bad = e.bad;
+    const evs = e.list.filter((x) => x.t === t);
+    const E = (sp, d, k) => evs.filter((x) => x.sp === sp && (d === undefined || x.d === d) && (k === undefined || x.k === k))[0];
+    const outE = [], backE = [], labels = [], pads = [];
+    const draw = (c, xl, xr, y, ev, lab) => {
+      const back = c.dir === 'back';
+      (back ? backE : outE).push(Object.assign({ d: back ? 'M' + xr + ',' + y + ' H' + xl : 'M' + xl + ',' + y + ' H' + xr }, this.wireOf(ev, c.color, c.mk)));
+      const col = this.colOf(ev, c.color);
+      pads.push({ x: xl - 2.5, y: y - 3, fill: col }, { x: xr - 2.5, y: y - 3, fill: col });
+      if (lab) labels.push({ x: xl + 10, y: y - 17, label: this.labOf(ev, c.name), color: ev ? col : DIM });
+    };
+    const cpuR = G.cpu.x + G.cpu.w, xL = G.xp0.x, xR = G.xp0.x + G.xp0.w, mL = G.mesh.x, mR = G.mesh.x + G.mesh.w;
+    CHANS.forEach((c) => {
+      const ty = G.trunk + G.off[c.id];
+      const g = (key) => (A[key] ? A[key][c.id] : undefined);
+      draw(c, cpuR, xL, ty, g('s1'), true);
+      draw(c, xR, mL, ty, g('s2'), false);
+      [G.hnf0, G.hnf1, G.dtgt].forEach((blk, k) => {
+        if (k === 2 && SN4.indexOf(c.id) < 0) return;
+        const by = G.cy[k] + G.off[c.id];
+        const sf = g('fan' + k);
+        draw(c, mR, blk.x, by, sf, !!sf);
+        if (k === 2 || SN4.indexOf(c.id) < 0) return;
+        const sub = k === 0 ? G.snf0 : G.snf1;
+        draw(c, blk.x + blk.w, sub.x, by, g('s3' + k), k === br);
+      });
+    });
+    const anyO = !!(E('s1', 'o') || E('s2', 'o') || E('fan', 'o') || E('s3', 'o'));
+    const anyB = !!(E('s1', 'b') || E('s2', 'b') || E('fan', 'b') || E('s3', 'b'));
+    const hn = 'HN-F' + br, sub = br === 1 ? 'SN-F1' : 'SN-F0';
+    const nodes = [
+      {
+        key: 'cpu', label: 'CPU', sub: 'Cortex-A class · RN-F requester', range: 'one request outstanding',
+        accent: CHI, width: G.cpu.w, height: G.cpu.h, x: G.cpu.x, y: G.cpu.y, selected: st.sel === 'cpu',
+        state: (w ? 'WRITE ' : 'READ ') + a, stateColor: anyO || anyB ? CHI : IDLE,
+        onClick: () => this.setState({ sel: 'cpu' }),
+        controls: [
+          { label: 'READ', on: !w, color: C_DAT, onClick: () => this.patch({ mode: 'read', sel: 'cpu' }) },
+          { label: 'WRITE', on: w, color: C_REQ, onClick: () => this.patch({ mode: 'write', sel: 'cpu' }) },
+        ],
+      },
+      {
+        key: 'xp0', label: 'XP0', sub: 'requester port · RN-SAM', range: 'address → TgtID',
+        accent: CHI, width: G.xp0.w, height: G.xp0.h, x: G.xp0.x, y: G.xp0.y, selected: st.sel === 'xp0',
+        state: E('s2', 'o') ? (bad ? 'no match → default target' : 'stamped TgtID = ' + hn)
+          : E('s1', 'o') ? 'captured ' + a
+          : E('s1', 'b') || E('s2', 'b') ? 'response → RN-F' : 'idle',
+        stateColor: E('s2', 'o') ? (bad ? RED : CHI) : E('s1', 'o') ? C_REQ : E('s1', 'b') || E('s2', 'b') ? (bad ? RED : C_RSP) : IDLE,
+        onClick: () => this.setState({ sel: 'xp0' }), controls: [],
+      },
+      {
+        key: 'mesh', label: 'mesh', sub: 'routers · routing by TgtID', range: 'X then Y · no address decode',
+        accent: CHI, width: G.mesh.w, height: G.mesh.h, x: G.mesh.x, y: G.mesh.y, selected: st.sel === 'mesh',
+        state: E('s2') || E('fan') ? 'routing by TgtID' : 'nothing to route',
+        stateColor: E('s2') || E('fan') ? (bad ? RED : CHI) : IDLE,
+        onClick: () => this.setState({ sel: 'mesh' }), controls: [],
+      },
+    ];
+    [['hnf0', 'HN-F0', G.hnf0, 0, '0x8000_0000 · 256MB'], ['hnf1', 'HN-F1', G.hnf1, 1, '0xA000_0000 · 256MB']].forEach((row) => {
+      const key = row[0], lab = row[1], g = row[2], k = row[3], range = row[4], mine = k === br;
+      nodes.push({
+        key, label: lab, sub: 'home node · tracker', range,
+        accent: CHI, width: g.w, height: g.h, x: g.x, y: g.y, selected: st.sel === key,
+        state: !mine ? 'not selected'
+          : E('s3', 'o', k) && E('s3', 'o', k).kind === 'stall' ? 'waiting on SN-F credit'
+          : E('s3', 'o', k) ? 'issuing to ' + sub
+          : E('s3', 'b', k) ? 'response ← ' + sub
+          : E('fan', 'b', k) ? 'response → RN-F'
+          : E('fan', 'o', k) ? (E('fan', 'o', k).ch === 'dat' ? 'write data in' : 'tracker allocated')
+          : 'idle',
+        stateColor: !mine ? IDLE : E('s3', 'o', k) && E('s3', 'o', k).kind === 'stall' ? AMBER : E('s3', 'o', k) ? C_REQ : E('s3', 'b', k) || E('fan', 'b', k) ? (w ? C_RSP : C_DAT) : E('fan', 'o', k) ? C_REQ : IDLE,
+        onClick: () => this.setState({ sel: key }), controls: [],
+      });
+    });
+    nodes.push({
+      key: 'dtgt', label: 'default target', sub: 'inside the CMN-700', range: 'any unmatched address', rangeColor: RED,
+      accent: CHI, width: G.dtgt.w, height: G.dtgt.h, x: G.dtgt.x, y: G.dtgt.y, selected: st.sel === 'dtgt',
+      state: br !== 2 ? 'nothing unmatched' : E('fan', 'o', 2) ? 'request accepted' : E('fan', 'b', 2) || E('s2', 'b') || E('s1', 'b') ? 'returning NDERR' : t >= 3 ? 'selected' : 'armed',
+      stateColor: br !== 2 ? IDLE : RED,
+      onClick: () => this.setState({ sel: 'dtgt' }), controls: [],
+    });
+    [['snf0', 'SN-F0', G.snf0, 0, '0x8000_0000 – 0x8FFF_FFFF'], ['snf1', 'SN-F1', G.snf1, 1, '0xA000_0000 – 0xAFFF_FFFF']].forEach((row) => {
+      const key = row[0], lab = row[1], g = row[2], k = row[3], range = row[4], mine = k === br;
+      const o = E('s3', 'o', k), b = E('s3', 'b', k);
+      nodes.push({
+        key, label: lab, sub: 'DMC-620 · DRAM controller', range,
+        accent: CHI, width: g.w, height: g.h, x: g.x, y: g.y, selected: st.sel === key,
+        state: !mine ? 'not addressed'
+          : o && o.kind === 'stall' ? 'withholding L-credit'
+          : o ? (o.ch === 'dat' ? 'RXDAT · NCBWrData' : 'RXREQ · accepted')
+          : b ? (w ? 'TXRSP · CompDBIDResp' : 'TXDAT · CompData') : 'idle',
+        stateColor: !mine ? IDLE : o && o.kind === 'stall' ? AMBER : o ? (o.ch === 'dat' ? C_DAT : C_REQ) : b ? (w ? C_RSP : C_DAT) : IDLE,
+        onClick: () => this.setState({ sel: key }),
+        controls: mine && !bad ? [{ label: 'NO CREDIT 1 CLK', on: st.stall, color: AMBER, onClick: () => this.patch({ stall: !st.stall, sel: key }) }] : [],
+      });
+    });
+
+    const cyc = e.period, wv = this.wv(e.list, cyc, t);
+    const hit = (i, p) => e.list.some((ev) => ev.t === i && p(ev));
+    const s1 = (ch, d) => (ev) => ev.sp === 's1' && ev.ch === ch && (!d || ev.d === d);
+    const s3 = (ch, d) => (ev) => ev.sp === 's3' && ev.ch === ch && ev.d === d;
+    const fanE = (ch, d) => (ev) => ev.sp === 'fan' && ev.ch === ch && ev.d === d;
+    const rc = bad ? RED : w ? C_RSP : C_DAT, rch = w ? 'rsp' : 'dat';
+    const rows = [
+      { name: 'CLK', kind: 'clk' },
+      wv.flitv('TXREQFLITV · RN-F', C_REQ, s1('req')),
+      wv.flit('REQ Opcode', C_REQ, s1('req')),
+      wv.bus('REQ Addr', PAY, (i) => (hit(i, s1('req')) ? a : '')),
+      wv.bus('REQ TxnID · RN-F', AMBER, (i) => (hit(i, s1('req')) || hit(i, s1(rch, 'b')) || hit(i, s1('dat', 'o')) ? '0x01' : '')),
+      wv.bus('REQ TgtID', CHI, (i) => (hit(i, (ev) => ev.sp === 's2' && ev.ch === 'req') ? (bad ? 'default' : hn) : '')),
+    ];
+    if (!bad) {
+      rows.push(
+        wv.pulse('RXREQLCRDV · SN-F', C_REQ, (i) => i === e.h4 - 1),
+        wv.flitv('TXREQFLITV · ' + hn, C_REQ, s3('req', 'o')),
+        wv.bus('REQ TxnID · ' + hn, AMBER, (i) => (hit(i, s3('req', 'o')) ? '0x2A' : '')),
+        wv.flitv((w ? 'RXRSPFLITV' : 'RXDATFLITV') + ' · ' + hn, rc, s3(rch, 'b')),
+      );
+    } else {
+      rows.push(wv.flitv('TXRSP / DAT · default', RED, fanE(rch, 'b')));
+    }
+    rows.push(
+      wv.flitv((w ? 'RXRSPFLITV' : 'RXDATFLITV') + ' · RN-F', rc, s1(rch, 'b')),
+      wv.flit(w ? 'RSP Opcode' : 'DAT Opcode', rc, s1(rch, 'b'), (ev) => ev.op.split(' ')[0]),
+      wv.bus('RespErr', rc, (i) => (hit(i, s1(rch, 'b')) ? (bad ? 'NDERR' : 'OK') : '')),
+    );
+    if (!w) rows.push(wv.bus('DAT Data', bad ? RED : PAY, (i) => (hit(i, s1('dat', 'b')) ? (bad ? 'undefined' : this.rdata()) : '')));
+    else rows.push(
+      wv.flitv('TXDATFLITV · RN-F', C_DAT, s1('dat', 'o')),
+      wv.bus('DAT TxnID · DBID', AMBER, (i) => (hit(i, s1('dat', 'o')) ? '0x05' : '')),
+      wv.bus('DAT Data', PAY, (i) => (hit(i, s1('dat', 'o')) ? WDATA : '')),
+    );
+    const geo = wv.geo(rows);
+    const phase = anyO ? (E('s1', 'o') && E('s1', 'o').ch === 'dat' ? 'DAT' : 'REQ') + (E('s3', 'o') && E('s3', 'o').kind === 'stall' ? ' wait' : '')
+      : anyB ? (w ? 'RSP' : 'DAT') + (bad ? ' NDERR' : '') : 'IDLE';
+    const inHn = t >= 3 && t <= e.period - 3;
+    return {
+      cw: G.w, ch: G.h,
+      topoLabel: 'TOPOLOGY · INSIDE THE CMN-700 · click a block',
+      canvasNote: 'Six wires per link, as at L1: REQ, RSP and DAT run out, RSP, DAT and SNP come back, and a subordinate side has only four. Read the home node as two flits, not one: the request that arrives and the request it issues are different flits with different TxnIDs, and the home node is where one ends and the other begins. A channel that takes no part stays grey.',
+      canvasNote2: '',
+      nodes, outEdges: outE, backEdges: backE, edgeLabels: labels, pads,
+      crumbs: [
+        { label: 'CPU', color: CHI, active: !!(E('s1')) },
+        { label: 'XP0', color: CHI, active: !!(E('s1') || E('s2')) },
+        { label: 'mesh', color: bad ? RED : CHI, active: !!(E('s2') || E('fan')) },
+        { label: bad ? 'default target' : hn, color: bad ? RED : CHI, active: !!(E('fan') || E('s3')) || (inHn && !bad) },
+        { label: bad ? 'NDERR' : sub, color: bad ? RED : CHI, active: bad ? !!E('fan', 'b') : !!E('s3') },
+      ],
+      statusLine: 'L2 · CHI',
+      statusNote: (w ? 'WRITE ' : 'READ ') + a + (bad ? ' → no region · NDERR' : ' → ' + hn + ' → ' + sub),
+      clock: { cycle: t, phase, running: st.running, onStep: this.tick, onRun: this.run, onReset: this.reset },
+      phaseLine: 'T' + t + ' · ' + phase + (e.s ? ' · credit withheld' : ''),
+      decodeText: t === 0
+        ? 'Nothing issued. The RN-SAM has two regions in it — 0x8000_0000 · 256MB → HN-F0 and 0xA000_0000 · 256MB → HN-F1 — and everything else goes to the default target.'
+        : bad
+        ? a + ' matches neither region: it sits above HN-F0’s 256MB window and below HN-F1’s. The RN-SAM stamps the default target’s TgtID, which answers with RespErr = NDERR on ' + (w ? 'RSP' : 'DAT') + '.'
+        : 'ADDR ' + a + ' matches ' + hn + ' (' + (br === 1 ? '0xA000_0000 · 256MB' : '0x8000_0000 · 256MB') + ') → ' + sub + '. The RN-SAM stamps TgtID = ' + hn + ' once, at XP0; nothing after it decodes the address. Regions may not overlap, so exactly one can match.',
+      waveScope: 'REQUESTER PORT, HOME NODE AND ' + (bad ? 'DEFAULT TARGET' : sub),
+      waveRows: geo.waveRows, waveHdr: geo.waveHdr,
+      waveRev: (w ? 'WRITE' : 'READ') + ' · ' + (bad ? 'NDERR' : sub),
+      hasWho: false, whoChips: [], showRegs: true, hasFlight: false, flightRows: [],
+      regTitle: 'TARGET ADDRESS · click to target',
+    };
+  }
+
+  sceneL3() {
+    const st = this.state, t = st.t, e = this.events(), G = G3;
+    const evs = e.list.filter((x) => x.t === t);
+    const E = (sp, d) => evs.filter((x) => x.sp === sp && (d === undefined || x.d === d))[0];
+    const K = (key) => evs.filter((x) => x.key === key)[0];
+    const outE = [], backE = [], labels = [], pads = [];
+    const spans = [
+      { key: 's1a', xl: G.cpu0.x + G.cpu0.w, xr: G.xp0.x, y: G.my[0], lab: true },
+      { key: 's2a', xl: G.xp0.x + G.xp0.w, xr: G.mesh.x, y: G.my[0] },
+      { key: 's1b', xl: G.cpu1.x + G.cpu1.w, xr: G.xp1.x, y: G.my[1], lab: true },
+      { key: 's2b', xl: G.xp1.x + G.xp1.w, xr: G.mesh.x, y: G.my[1] },
+      { key: 'fan', xl: G.mesh.x + G.mesh.w, xr: G.hnf0.x, y: G.hy, lab: true },
+      { key: 's3', xl: G.hnf0.x + G.hnf0.w, xr: G.snf0.x, y: G.hy, lab: true },
+    ];
+    spans.forEach((sp) => {
+      ['o', 'b'].forEach((d) => {
+        const ev = E(sp.key, d), y = sp.y + (d === 'o' ? -9 : 9);
+        const col = ev ? this.colOf(ev) : GREY;
+        (d === 'o' ? outE : backE).push(Object.assign({ d: d === 'o' ? 'M' + sp.xl + ',' + y + ' H' + sp.xr : 'M' + sp.xr + ',' + y + ' H' + sp.xl }, this.wireOf(ev)));
+        pads.push({ x: sp.xl - 2.5, y: y - 3, fill: col }, { x: sp.xr - 2.5, y: y - 3, fill: col });
+        if (ev && sp.lab) labels.push({ x: sp.xl + 9, y: d === 'o' ? y - 17 : y + 5, label: this.labOf(ev), color: col });
+        else if (sp.lab && /^s1/.test(sp.key)) labels.push({ x: sp.xl + 9, y: d === 'o' ? y - 17 : y + 5, label: d === 'o' ? 'REQ · RSP · DAT' : 'RSP · DAT · SNP', color: DIM });
+      });
+    });
+    const un = e.un, f1 = e.f1;
+    const a0 = t >= e.dT + 2 ? e.end.a : 'I';
+    const b0 = e.snoop && t >= 7 ? e.end.b : f1;
+    const snpAtB = !!(E('s1b') || E('s2b'));
+    const nodes = [
+      {
+        key: 'cpu', label: 'RN-F0', sub: 'Cortex-A class · requester', range: 'asks for 0x8000_0000',
+        accent: CHI, width: G.cpu0.w, height: G.cpu0.h, x: G.cpu0.x, y: G.cpu0.y, selected: st.sel === 'cpu',
+        state: 'line: ' + a0 + (t >= e.dT + 2 ? ' · granted' : ''), stateColor: t >= e.dT + 2 && t <= e.dT + 3 ? C_DAT : E('s1a') || E('s2a') ? CHI : IDLE,
+        onClick: () => this.setState({ sel: 'cpu' }),
+        controls: [
+          { label: 'READ SHARED', on: !un, color: C_REQ, onClick: () => this.patch({ rq: 'shared', sel: 'cpu' }) },
+          { label: 'READ UNIQUE', on: un, color: C_SNP, onClick: () => this.patch({ rq: 'unique', sel: 'cpu' }) },
+        ],
+      },
+      {
+        key: 'cpu1', label: 'RN-F1', sub: 'Cortex-A class · holds the line', range: 'snooped, never asks',
+        accent: CHI, width: G.cpu1.w, height: G.cpu1.h, x: G.cpu1.x, y: G.cpu1.y, selected: st.sel === 'cpu1',
+        state: 'line: ' + b0 + (e.snoop && t >= 7 ? ' · after snoop' : ''), stateColor: K('sn3') ? C_SNP : K('sr1') ? (f1 === 'UD' ? C_DAT : C_RSP) : IDLE,
+        onClick: () => this.setState({ sel: 'cpu1' }),
+        controls: ['I', 'SC', 'UD'].map((s) => ({ label: s, on: f1 === s, color: s === 'UD' ? C_DAT : s === 'SC' ? C_RSP : DIM, onClick: () => this.patch({ f1: s, sel: 'cpu1' }) })),
+      },
+      {
+        key: 'xp0', label: 'XP0', sub: 'RN-F0 port · RN-SAM', range: 'address → TgtID',
+        accent: CHI, width: G.xp0.w, height: G.xp0.h, x: G.xp0.x, y: G.xp0.y, selected: st.sel === 'xp0',
+        state: K('q2') ? 'stamped TgtID = HN-F0' : E('s1a', 'o') ? 'captured request' : E('s1a', 'b') || E('s2a', 'b') ? 'CompData → RN-F0' : E('s2a', 'o') || E('s1a') ? 'CompAck → HN-F0' : 'idle',
+        stateColor: E('s1a') || E('s2a') ? CHI : IDLE,
+        onClick: () => this.setState({ sel: 'xp0' }), controls: [],
+      },
+      {
+        key: 'xp1', label: 'XP1', sub: 'RN-F1 port', range: 'snoops arrive here',
+        accent: CHI, width: G.xp1.w, height: G.xp1.h, x: G.xp1.x, y: G.xp1.y, selected: st.sel === 'xp1',
+        state: E('s2b', 'b') ? 'snoop in from mesh' : E('s1b', 'b') ? 'snoop → RN-F1' : E('s1b', 'o') || E('s2b', 'o') ? 'response → mesh' : 'idle',
+        stateColor: snpAtB ? (E('s1b', 'o') || E('s2b', 'o') ? (f1 === 'UD' ? C_DAT : C_RSP) : C_SNP) : IDLE,
+        onClick: () => this.setState({ sel: 'xp1' }), controls: [],
+      },
+      {
+        key: 'mesh', label: 'mesh', sub: 'routers · routing by TgtID', range: 'meets nowhere but at the home',
+        accent: CHI, width: G.mesh.w, height: G.mesh.h, x: G.mesh.x, y: G.mesh.y, selected: st.sel === 'mesh',
+        state: E('s2a') || E('s2b') || E('fan') ? 'routing by TgtID' : 'nothing to route', stateColor: E('s2a') || E('s2b') || E('fan') ? CHI : IDLE,
+        onClick: () => this.setState({ sel: 'mesh' }), controls: [],
+      },
+    ];
+    const trackerOn = t >= 3 && t < e.dT + 5;
+    nodes.push({
+      key: 'hnf0', label: 'HN-F0', sub: 'home node · snoop filter · tracker',
+      range: f1 === 'I' ? 'snoop filter: no sharers' : 'snoop filter: RN-F1 holds ' + f1,
+      accent: CHI, width: G.hnf0.w, height: G.hnf0.h, x: G.hnf0.x, y: G.hnf0.y, selected: st.sel === 'hnf0',
+      state: K('q3') ? 'lookup · ' + (e.snoop ? 'snoop needed' : 'no snoop') : K('m1') ? 'issuing ReadNoSnp' : K('sn1') ? 'sending ' + e.sop : K('sr3') ? 'snoop response in' : K('cd1') ? 'CompData out · Resp = ' + e.end.a : K('ca3') ? 'CompAck in · slot freed' : trackerOn ? 'tracker slot held' : 'idle',
+      stateColor: K('sn1') ? C_SNP : K('sr3') ? (f1 === 'UD' ? C_DAT : C_RSP) : K('cd1') ? C_DAT : K('ca3') ? C_RSP : K('m1') ? C_REQ : K('q3') ? CHI : trackerOn ? CHI : IDLE,
+      onClick: () => this.setState({ sel: 'hnf0' }), controls: [],
+    });
+    nodes.push({
+      key: 'snf0', label: 'SN-F0', sub: 'DMC-620 · DRAM controller', range: '0x8000_0000 – 0x8FFF_FFFF',
+      accent: CHI, width: G.snf0.w, height: G.snf0.h, x: G.snf0.x, y: G.snf0.y, selected: st.sel === 'snf0',
+      state: K('m1') ? 'RXREQ · ReadNoSnp' : K('m2') ? 'TXDAT · CompData' : e.mem ? 'idle' : 'not read · a cache supplies the data',
+      stateColor: K('m1') ? C_REQ : K('m2') ? C_DAT : IDLE,
+      onClick: () => this.setState({ sel: 'snf0' }), controls: [],
+    });
+
+    const cyc = e.period, wv = this.wv(e.list, cyc, t);
+    const rows = [
+      { name: 'CLK', kind: 'clk' },
+      wv.flit('REQ · RN-F0', C_REQ, (ev) => ev.sp === 's1a' && ev.ch === 'req'),
+      wv.flit('SNP · HN-F0', C_SNP, (ev) => ev.sp === 'fan' && ev.ch === 'snp'),
+      wv.flit('SNP · RN-F1', C_SNP, (ev) => ev.sp === 's1b' && ev.ch === 'snp'),
+      wv.flit('SnpResp · RN-F1', f1 === 'UD' ? C_DAT : C_RSP, (ev) => ev.sp === 's1b' && ev.d === 'o'),
+      wv.flit('REQ · HN-F0→SN-F0', C_REQ, (ev) => ev.sp === 's3' && ev.d === 'o'),
+      wv.flit('DAT · SN-F0→HN-F0', C_DAT, (ev) => ev.sp === 's3' && ev.d === 'b'),
+      wv.flit('DAT · RN-F0', C_DAT, (ev) => ev.sp === 's1a' && ev.d === 'b'),
+      wv.bus('Resp · RN-F0', VIOLET, (i) => (e.list.some((ev) => ev.t === i && ev.sp === 's1a' && ev.d === 'b') ? e.end.a : '')),
+      wv.flit('RSP · RN-F0', C_RSP, (ev) => ev.sp === 's1a' && ev.ch === 'rsp'),
+      wv.bus('HN-F0 tracker', CHI, (i) => (i >= 3 && i <= e.dT + 5 ? 'slot 3' : '')),
+    ];
+    const geo = wv.geo(rows);
+    const phase = K('q1') || K('q2') || K('q3') ? 'REQ' : K('sn1') || K('sn2') || K('sn3') ? 'SNP' : K('sr1') || K('sr2') || K('sr3') ? (f1 === 'UD' ? 'DAT' : 'RSP') + ' snoop' : K('cd1') || K('cd2') || K('cd3') ? 'DAT' : K('ca1') || K('ca2') || K('ca3') ? 'RSP' : K('m1') || K('m2') ? 'MEM' : 'IDLE';
+    return {
+      cw: G.w, ch: G.h,
+      topoLabel: 'TOPOLOGY · TWO REQUESTERS, ONE HOME · click a block',
+      canvasNote: 'Channels are bundled at this level only: one wire out and one wire back per link, coloured by whichever channel the flit is on, because the thing to watch is who is being snooped, not which channel. The waveform below still shows the channels one at a time. Magenta is a snoop. Dirty data comes from RN-F1’s cache on DAT, not from memory. The home node holds a tracker slot from the moment the request arrives until the requester’s CompAck.',
+      canvasNote2: 'Change what RN-F1 holds on the node itself, and what RN-F0 asks for. I never needs a snoop, SC needs one only if RN-F0 wants the line to itself, and UD always needs one.',
+      nodes, outEdges: outE, backEdges: backE, edgeLabels: labels, pads,
+      crumbs: [
+        { label: 'RN-F0', color: CHI, active: !!(E('s1a') || E('s2a')) },
+        { label: 'HN-F0', color: CHI, active: !!(E('fan') || trackerOn) },
+        { label: e.snoop ? 'RN-F1 snooped' : 'no snoop', color: e.snoop ? C_SNP : IDLE, active: snpAtB },
+        { label: e.mem ? 'SN-F0' : 'cache supplies', color: CHI, active: !!E('s3') },
+      ],
+      statusLine: 'L3 · CHI',
+      statusNote: 'RN-F0 ' + e.rop + ' · RN-F1 holds ' + f1 + (e.snoop ? ' → ' + e.sop : ' → no snoop'),
+      clock: { cycle: t, phase, running: st.running, onStep: this.tick, onRun: this.run, onReset: this.reset },
+      phaseLine: 'T' + t + ' · ' + phase + ' · ' + (un ? 'unique' : 'shared'),
+      decodeText: e.snoop
+        ? 'RN-F1 holds the line in ' + f1 + ', and RN-F0 asked for it ' + (un ? 'unique' : 'shared') + ', so HN-F0 sends ' + e.sop + '. RN-F1 answers with ' + e.resp + ' and ends in ' + e.end.b + ', and RN-F0 ends in ' + e.end.a + '. ' + (f1 === 'UD' ? 'The data came from the cache; memory was not read.' : 'Memory was read in parallel, but the snoop is what the home node waits for.')
+        : f1 === 'I'
+        ? 'RN-F1 holds nothing, so the snoop filter has no sharer to snoop. HN-F0 reads memory and RN-F0 ends in ' + e.end.a + ': ' + (un ? 'the only copy.' : 'the only copy, so unique, though it asked to share.')
+        : 'RN-F1 holds a clean copy and RN-F0 asked only to share, so nobody has to be disturbed: both caches end in SC and memory supplies the data.',
+      waveScope: 'REQUESTER, HOME NODE, SNOOPED CACHE AND MEMORY',
+      waveRows: geo.waveRows, waveHdr: geo.waveHdr,
+      waveRev: e.rop.toUpperCase() + ' · RN-F1 ' + f1 + (e.snoop ? ' · SNOOPED' : ' · NO SNOOP'),
+      hasWho: false, whoChips: [], showRegs: true, hasFlight: false, flightRows: [],
+      regTitle: 'RN-F1 HOLDS THE LINE AS · click to set',
+      regRows: [
+        { id: 'I', addr: 'I', dev: 'Invalid', loc: 'no copy in RN-F1', access: '', note: 'I' },
+        { id: 'SC', addr: 'SC', dev: 'Shared Clean', loc: 'a copy equal to memory', access: '', note: 'SC' },
+        { id: 'UD', addr: 'UD', dev: 'Unique Dirty', loc: 'only copy, newer than memory', access: '', note: 'UD' },
+      ].map((r) => {
+        const needs = r.id === 'UD' || (r.id === 'SC' && un);
+        return Object.assign({}, r, {
+          value: needs ? (un ? 'SnpUnique' : 'SnpShared') : 'no snoop',
+          valueColor: needs ? C_SNP : IDLE,
+          bg: f1 === r.id ? 'color-mix(in oklch, oklch(0.62 0.19 255) 12%, oklch(0.20 0.011 258))' : 'oklch(0.20 0.011 258)',
+          border: f1 === r.id ? 'color-mix(in oklch, oklch(0.62 0.19 255) 40%, transparent)' : 'oklch(0.26 0.011 258)',
+          onClick: () => this.patch({ f1: r.id, sel: 'cpu1' }),
+        });
+      }),
+    };
+  }
+
+  sceneL4() {
+    const st = this.state, t = st.t, G = G4, s = this.events(), w = s.w;
+    const evs = s.list.filter((x) => x.t === t);
+    const E = (sp, d, k) => evs.filter((x) => x.sp === sp && (d === undefined || x.d === d) && (k === undefined || x.k === k))[0];
+    const outE = [], backE = [], labels = [], pads = [];
+    const wire = (arr, d, ev) => arr.push(Object.assign({ d }, this.wireOf(ev)));
+    const pad = (x, y, ev) => pads.push({ x: x - 2.5, y: y - 3, fill: ev ? COL[ev.ch] : GREY });
+    const cpuR = G.cpu.x + G.cpu.w, aL = G.xp0.x, aR = G.xp0.x + G.xp0.w, sL = G.mesh.x, sR = G.mesh.x + G.mesh.w;
+    const trunkO = G.trunk - 9, trunkB = G.trunk + 9;
+    const flitLab = (ev) => (ev.key === 'req' ? 'ID' + ev.id : ev.key === 'resp' ? 'ID' + ev.id : 'ID' + ev.id + ' · DataID ' + ev.beat);
+    const tight = (ev) => (ev.key === 'beat' ? 'ID' + ev.id + ' · D' + ev.beat : 'ID' + ev.id);
+
+    /* Requester port: the channels this transfer uses get their own wire, because the whole level is
+       about what rides on them. The rest stay as one grey idle line. */
+    const port = w
+      ? [{ y: 250, id: 'req', d: 'o', nm: 'REQ' }, { y: 286, id: 'dato', d: 'o', nm: 'DAT' }, { y: 322, id: 'rspi', d: 'b', nm: 'RSP' }]
+      : [{ y: 258, id: 'req', d: 'o', nm: 'REQ' }, { y: 318, id: 'dati', d: 'b', nm: 'DAT' }];
+    port.forEach((p) => {
+      const ev = evs.filter((x) => x.sp === 's1' && wid(x.ch, x.d) === p.id)[0];
+      wire(p.d === 'b' ? backE : outE, p.d === 'b' ? 'M' + aL + ',' + p.y + ' H' + cpuR : 'M' + cpuR + ',' + p.y + ' H' + aL, ev);
+      pad(cpuR, p.y, ev); pad(aL, p.y, ev);
+      labels.push({ x: cpuR + 10, y: p.y - 17, label: p.nm, color: ev ? COL[ev.ch] : GREY });
+      if (ev) labels.push({ x: cpuR + 10, y: p.y + 5, label: ev.key === 'beat' ? 'TxnID ' + ev.id + ' · DataID ' + ev.beat : 'TxnID = ' + ev.id, color: idC(ev.id) });
+    });
+    const idleY = 368;
+    outE.push({ d: 'M' + cpuR + ',' + idleY + ' H' + aL, sw: 1.6, stroke: GREY, dash: 'none', marker: 'none' });
+    pad(cpuR, idleY); pad(aL, idleY);
+    labels.push({ x: cpuR + 10, y: idleY - 17, label: w ? 'idle · DAT in, SNP' : 'idle · RSP, SNP', color: GREY });
+
+    const so = E('s2', 'o'), sb = E('s2', 'b');
+    wire(outE, 'M' + aR + ',' + trunkO + ' H' + sL, so); pad(aR, trunkO, so); pad(sL, trunkO, so);
+    wire(backE, 'M' + sL + ',' + trunkB + ' H' + aR, sb); pad(sL, trunkB, sb); pad(aR, trunkB, sb);
+    if (so) labels.push({ x: aR + 8, y: trunkO - 17, label: so.ch.toUpperCase() + ' ' + flitLab(so), color: idC(so.id) });
+    if (sb) labels.push({ x: aR + 8, y: trunkB + 5, label: sb.ch.toUpperCase() + ' ' + flitLab(sb), color: idC(sb.id) });
+
+    [0, 1, 2].forEach((k) => {
+      const dest = k === 0 ? G.hnf0 : k === 1 ? G.hnf1 : G.dtgt;
+      const oy = G.dcy[k] - 9, by = G.dcy[k] + 9;
+      const fo = E('fan', 'o', k), fb = E('fan', 'b', k);
+      wire(outE, 'M' + sR + ',' + oy + ' H' + dest.x, fo); pad(sR, oy, fo); pad(dest.x, oy, fo);
+      wire(backE, 'M' + dest.x + ',' + by + ' H' + sR, fb); pad(dest.x, by, fb); pad(sR, by, fb);
+      if (fo) labels.push({ x: sR + 7, y: oy - 17, label: tight(fo), color: idC(fo.id) });
+      if (fb) labels.push({ x: sR + 7, y: by + 5, label: tight(fb), color: idC(fb.id) });
+      if (k === 2) return;
+      const sram = k === 0 ? G.snf0 : G.snf1, dR = dest.x + dest.w;
+      const o3 = E('s3', 'o', k), b3 = E('s3', 'b', k);
+      wire(outE, 'M' + dR + ',' + oy + ' H' + sram.x, o3); pad(dR, oy, o3); pad(sram.x, oy, o3);
+      wire(backE, 'M' + sram.x + ',' + by + ' H' + dR, b3); pad(sram.x, by, b3); pad(dR, by, b3);
+      const l3 = (ev) => ev.ch.toUpperCase() + ' ' + ev.op + (ev.hid ? ' · TxnID 0x' + ev.hid.toString(16).toUpperCase() : ev.key === 'beat' ? ' · TxnID ' + ev.id : '');
+      labels.push({ x: dR + 9, y: oy - 17, label: o3 ? l3(o3) : w ? 'REQ · DAT' : 'REQ', color: o3 ? COL[o3.ch] : GREY });
+      labels.push({ x: dR + 9, y: by + 5, label: b3 ? l3(b3) : w ? 'RSP' : 'DAT', color: b3 ? COL[b3.ch] : GREY });
+    });
+
+    const gotOf = (id) => s.seq.filter((x) => x.id === id && x.c + 3 <= t).length;
+    const lenOf = (id) => (id === 0 ? s.lenA : s.lenB);
+    const doneOf = (id) => t > 0 && t >= s.done[id];
+    const anyLive = evs.length > 0;
+    const issued = t >= 1;
+    const tx = (k) => (k === 0 ? 'ID0' : 'ID1');
+
+    const nodes = [
+      {
+        key: 'cpu', label: 'CPU', sub: 'Cortex-A class · RN-F requester', range: '2 outstanding · 128-bit DAT',
+        accent: CHI, width: G.cpu.w, height: G.cpu.h, x: G.cpu.x, y: G.cpu.y, selected: st.sel === 'cpu',
+        state: (w ? 'WRITE' : 'READ') + ' ID0 ' + (s.lenA === 4 ? '64B' : '32B') + ' · ID1 ' + (s.lenB === 4 ? '64B' : '32B'), stateColor: anyLive ? CHI : IDLE,
+        onClick: () => this.setState({ sel: 'cpu' }),
+        controls: [
+          { label: 'READ', on: !w, color: C_DAT, onClick: () => this.patch({ mode: 'read', sel: 'cpu' }) },
+          { label: 'WRITE', on: w, color: C_REQ, onClick: () => this.patch({ mode: 'write', sel: 'cpu' }) },
+          { label: 'SIZE ' + (s.lenA === 4 ? '64B' : '32B') + ' · ' + (s.lenB === 4 ? '64B' : '32B'), on: st.lenSwap, color: VIOLET, onClick: () => this.patch({ lenSwap: !st.lenSwap, sel: 'cpu' }) },
+          { label: w ? 'RSP OUT OF ORDER' : 'INTERLEAVE DAT', on: st.ooo, color: AMBER, onClick: () => this.patch({ ooo: !st.ooo, sel: 'cpu' }) },
+        ],
+      },
+      {
+        key: 'xp0', label: 'XP0', sub: 'requester port · RN-SAM', range: 'TxnID travels with the flit', rangeColor: AMBER,
+        accent: CHI, width: G.xp0.w, height: G.xp0.h, x: G.xp0.x, y: G.xp0.y, selected: st.sel === 'xp0',
+        state: !issued ? 'no transaction' : 'ID0 ' + gotOf(0) + '/' + s.lenA + ' · ID1 ' + gotOf(1) + '/' + s.lenB,
+        stateColor: !issued ? IDLE : doneOf(0) && doneOf(1) ? C_RSP : CHI,
+        onClick: () => this.setState({ sel: 'xp0' }), controls: [],
+      },
+      {
+        key: 'mesh', label: 'mesh', sub: 'routers · routing by TgtID', range: 'DAT flits interleave freely',
+        accent: CHI, width: G.mesh.w, height: G.mesh.h, x: G.mesh.x, y: G.mesh.y, selected: st.sel === 'mesh',
+        state: issued ? 'ID0 → HN-F0 · ID1 → HN-F1' : 'nothing to route',
+        stateColor: issued ? CHI : IDLE,
+        onClick: () => this.setState({ sel: 'mesh' }), controls: [],
+      },
+    ];
+    [['hnf0', 'HN-F0', G.hnf0, 0, 're-issues with its own TxnID'], ['hnf1', 'HN-F1', G.hnf1, 1, 're-issues with its own TxnID']].forEach((row) => {
+      const key = row[0], lab = row[1], g = row[2], k = row[3], range = row[4];
+      const live = evs.filter((x) => x.k === k)[0];
+      nodes.push({
+        key, label: lab, sub: 'home node · tracker', range,
+        accent: CHI, width: g.w, height: g.h, x: g.x, y: g.y, selected: st.sel === key,
+        state: live ? (live.key === 'req' ? (live.sp === 'fan' ? 'REQ in · ' + tx(k) : 'REQ out · own TxnID') : live.key === 'resp' ? 'RSP · ' + tx(k) : 'flit ' + (live.beat + 1) + ' of ' + lenOf(k))
+          : doneOf(k) ? tx(k) + ' complete' : issued ? tx(k) + ' · ' + (lenOf(k) - gotOf(k)) + ' flits owed' : 'idle',
+        stateColor: live ? COL[live.ch] : doneOf(k) ? C_RSP : issued ? CHI : IDLE,
+        onClick: () => this.setState({ sel: key }), controls: [],
+      });
+    });
+    nodes.push({
+      key: 'dtgt', label: 'default target', sub: 'inside the CMN-700', range: 'any unmatched address', rangeColor: RED,
+      accent: CHI, width: G.dtgt.w, height: G.dtgt.h, x: G.dtgt.x, y: G.dtgt.y, selected: st.sel === 'dtgt',
+      state: 'both addresses matched', stateColor: IDLE,
+      onClick: () => this.setState({ sel: 'dtgt' }), controls: [],
+    });
+    [['snf0', 'SN-F0', G.snf0, 0, '0x8000_0000 – 0x8FFF_FFFF'], ['snf1', 'SN-F1', G.snf1, 1, '0xA000_0000 – 0xAFFF_FFFF']].forEach((row) => {
+      const key = row[0], lab = row[1], g = row[2], k = row[3], range = row[4];
+      const live = evs.filter((x) => x.sp === 's3' && x.k === k)[0];
+      nodes.push({
+        key, label: lab, sub: 'DMC-620 · DRAM controller', range,
+        accent: CHI, width: g.w, height: g.h, x: g.x, y: g.y, selected: st.sel === key,
+        state: live ? (live.key === 'req' ? 'RXREQ · accepted' : live.key === 'resp' ? 'TXRSP · CompDBIDResp' : w ? 'RXDAT · flit ' + (live.beat + 1) : 'TXDAT · DataID ' + live.beat)
+          : doneOf(k) ? 'owes nothing · ' + tx(k) + ' complete' : issued ? (w ? 'owed ' : 'owes ') + tx(k) + ' · ' + (lenOf(k) - gotOf(k)) + ' of ' + lenOf(k) + ' flits' : 'idle',
+        stateColor: live ? COL[live.ch] : doneOf(k) ? C_RSP : issued ? CHI : IDLE,
+        onClick: () => this.setState({ sel: key }), controls: [],
+      });
+    });
+
+    const cyc = s.period, wv = this.wv(s.list, cyc, t);
+    const hit = (i, p) => s.list.some((ev) => ev.t === i && p(ev));
+    const idRow = (name, p) => wv.bus(name, AMBER, (i) => { const ev = s.list.filter((x) => x.t === i && p(x))[0]; return ev ? String(ev.id) : ''; });
+    const o1 = (ch) => (ev) => ev.sp === 's1' && ev.ch === ch && ev.d === 'o';
+    const b1 = (ch) => (ev) => ev.sp === 's1' && ev.ch === ch && ev.d === 'b';
+    const rows = w
+      ? [
+          { name: 'CLK', kind: 'clk' },
+          wv.flitv('TXREQFLITV', C_REQ, (ev) => o1('req')(ev)),
+          idRow('REQ TxnID', (ev) => o1('req')(ev)),
+          wv.bus('REQ Addr', PAY, (i) => { const ev = s.list.filter((x) => x.t === i && o1('req')(x))[0]; return ev ? s.T[ev.id].addr : ''; }),
+          wv.bus('REQ Size', VIOLET, (i) => { const ev = s.list.filter((x) => x.t === i && o1('req')(x))[0]; return ev ? (s.T[ev.id].len === 4 ? '64B' : '32B') : ''; }),
+          wv.flitv('RXRSPFLITV', C_RSP, b1('rsp')),
+          idRow('RSP TxnID', b1('rsp')),
+          wv.flitv('TXDATFLITV', C_DAT, o1('dat')),
+          idRow('DAT TxnID', o1('dat')),
+          wv.bus('DAT DataID', VIOLET, (i) => { const ev = s.list.filter((x) => x.t === i && o1('dat')(x))[0]; return ev ? String(ev.beat) : ''; }),
+          wv.bus('DAT Data', PAY, (i) => { const ev = s.list.filter((x) => x.t === i && o1('dat')(x))[0]; return ev ? this.hexAdd(WDATA, ev.beat * 16) : ''; }),
+        ]
+      : [
+          { name: 'CLK', kind: 'clk' },
+          wv.flitv('TXREQFLITV', C_REQ, (ev) => o1('req')(ev)),
+          idRow('REQ TxnID', (ev) => o1('req')(ev)),
+          wv.bus('REQ Addr', PAY, (i) => { const ev = s.list.filter((x) => x.t === i && o1('req')(x))[0]; return ev ? s.T[ev.id].addr : ''; }),
+          wv.bus('REQ Size', VIOLET, (i) => { const ev = s.list.filter((x) => x.t === i && o1('req')(x))[0]; return ev ? (s.T[ev.id].len === 4 ? '64B' : '32B') : ''; }),
+          wv.flitv('RXDATFLITV', C_DAT, b1('dat')),
+          idRow('DAT TxnID', b1('dat')),
+          wv.bus('DAT DataID', VIOLET, (i) => { const ev = s.list.filter((x) => x.t === i && b1('dat')(x))[0]; return ev ? String(ev.beat) : ''; }),
+          wv.bus('DAT Data', PAY, (i) => { const ev = s.list.filter((x) => x.t === i && b1('dat')(x))[0]; return ev ? this.hexAdd(s.T[ev.id].base, ev.beat * 16) : ''; }),
+          wv.pulse('RespErr', C_DAT, (i) => hit(i, b1('dat'))),
+        ];
+    const geo = wv.geo(rows);
+    const e1 = E('s1');
+    const phase = t === 0 ? 'IDLE' : e1 ? (e1.key === 'req' ? 'REQ ID' + e1.id : e1.key === 'resp' ? 'RSP ID' + e1.id : 'DAT ID' + e1.id + ' · ' + e1.beat) : anyLive ? 'IN FLIGHT' : 'IDLE';
+    const sz = (n) => (n === 4 ? '64B' : '32B');
+    return {
+      cw: G.w, ch: G.h,
+      topoLabel: 'TOPOLOGY · TWO TRANSACTIONS IN FLIGHT · click a block',
+      canvasNote: 'One requester again, but two transactions at once: TxnID 0 is a ' + sz(s.lenA) + ' ' + (w ? 'write' : 'read') + ' into SN-F0 and TxnID 1 a ' + sz(s.lenB) + ' one into SN-F1. One request flit describes a whole line, and after that the data channel carries one flit per cycle, ' + s.lenA + ' for TxnID 0 and ' + s.lenB + ' for TxnID 1 at 128-bit data width.',
+      canvasNote2: 'The bundling of L3 is gone: the channels this transfer uses are back on their own wires, so you can watch the TxnID leave on REQ and come back on ' + (w ? 'RSP' : 'DAT') + '. Lime is TxnID 0, crimson is TxnID 1. Wire colour still means channel, never TxnID. The memory-side labels show the home node’s own TxnID, not the CPU’s.',
+      nodes, outEdges: outE, backEdges: backE, edgeLabels: labels, pads,
+      crumbs: [
+        { label: 'CPU', color: CHI, active: !!E('s1') },
+        { label: 'XP0', color: CHI, active: !!(E('s1') || E('s2')) },
+        { label: 'ID0 · SN-F0', color: doneOf(0) ? C_RSP : CHI, active: !!(evs.filter((x) => x.k === 0 || (x.id === 0 && (x.sp === 's1' || x.sp === 's2'))).length) },
+        { label: 'ID1 · SN-F1', color: doneOf(1) ? C_RSP : CHI, active: !!(evs.filter((x) => x.k === 1 || (x.id === 1 && (x.sp === 's1' || x.sp === 's2'))).length) },
+      ],
+      statusLine: 'L4 · CHI',
+      statusNote: (w ? 'WRITE' : 'READ') + ' ID0 ' + sz(s.lenA) + ' → SN-F0 · ID1 ' + sz(s.lenB) + ' → SN-F1' + (s.ooo ? (w ? ' · RSP out of order' : ' · DAT interleaved') : ' · in order'),
+      clock: { cycle: t, phase, running: st.running, onStep: this.tick, onRun: this.run, onReset: this.reset },
+      phaseLine: 'T' + t + ' · ' + phase,
+      decodeText: w
+        ? 'Every NCBWrData flit carries the DBID it was given as its TxnID, so write data of different transactions may interleave — AXI4, with no WID, could not do this. ' + (s.ooo ? 'Here TxnID 1 is answered first, so its data goes first, and then the two alternate.' : 'Here the two go out one after the other, which CHI permits but does not require.')
+        : 'Each read has its own TxnID and every CompData flit carries it, plus a DataID saying which part of the line it is. ' + (s.ooo
+          ? 'Interleaving is on: flits of TxnID 0 and TxnID 1 alternate on the same channel, and only TxnID says which line a flit belongs to.'
+          : 'Interleaving is off: TxnID 0 delivers all ' + s.lenA + ' flits, then TxnID 1 delivers its ' + s.lenB + '. Either is legal.'),
+      waveScope: 'REQUESTER PORT · ' + (w ? 'REQ, RSP AND DAT' : 'REQ AND DAT') + ' · EACH ON ITS OWN WIRE',
+      waveRows: geo.waveRows, waveHdr: geo.waveHdr,
+      waveRev: (w ? 'WRITE' : 'READ') + ' · ' + sz(s.lenA) + ' + ' + sz(s.lenB) + ' · ' + (s.ooo ? 'OUT OF ORDER' : 'IN ORDER'),
+      showRegs: false, hasFlight: true, hasWho: false, whoChips: [], regRows: [], regTitle: '',
+      flightRows: [0, 1].map((id) => {
+        const x = s.T[id], got = gotOf(id), len = lenOf(id);
+        const col = !issued ? 'oklch(0.62 0.01 258)' : doneOf(id) ? C_RSP : got > 0 ? C_DAT : CHI;
+        return {
+          id: 'TxnID = ' + id, addr: x.addr, len: 'Size ' + sz(len) + ' · ' + len + ' DAT flits',
+          color: col, idColor: idC(id),
+          border: issued && !doneOf(id) ? 'color-mix(in oklch, ' + idC(id) + ' 38%, transparent)' : doneOf(id) && issued ? 'color-mix(in oklch, oklch(0.86 0.13 180) 40%, transparent)' : 'oklch(0.26 0.011 258)',
+          state: !issued ? 'armed at the requester'
+            : w ? (doneOf(id) ? 'complete · last flit accepted' : s.resp[id] <= t ? got + ' of ' + len + ' flits sent' : 'request out · waiting for DBID')
+            : doneOf(id) ? 'complete · last flit returned' : got + ' of ' + len + ' flits returned',
+        };
+      }),
+    };
+  }
+
+  renderVals() {
+    const st = this.state;
+    const e = this.events();
+    const t = st.t;
+    const planned = st.level === 'L5';
+    const info = INFO[st.sel] || INFO.cmn;
+    const base = {
+      isNetwork: st.view === 'network', isReference: st.view === 'reference', isRoadmap: st.view === 'roadmap',
+      views: [
+        { id: 'network', label: 'Network', color: CHI },
+        { id: 'reference', label: 'Reference', color: VIOLET },
+        { id: 'roadmap', label: 'Roadmap', color: AMBER },
+      ],
+      view: st.view, onView: (id) => this.setState({ view: id }),
+      levels: LEVELS, level: st.level,
+      onLevel: (id) => this.patch({
+        level: id,
+        sel: id === 'L2' ? 'mesh' : id === 'L3' ? 'hnf0' : id === 'L4' ? 'xp0' : 'cmn',
+        target: id === 'L1' && (REGS.find((x) => x.id === st.target) || {}).at ? 'a0' : st.target,
+      }),
+      levelTitle: TITLES[st.level], levelNote: NOTES[st.level],
+      levelLabel: st.level + ' · ' + (LEVELS.find((x) => x.id === st.level) || LEVELS[0]).name,
+      levelAccent: planned ? AMBER : CHI,
+      isPlanned: planned,
+      plannedNote: st.level + ' is not built yet — see Roadmap in the rail. The model below still runs L1.',
+      selName: info.name, selSub: info.sub, selProse: info.prose, selRules: info.rules,
+      selPorts: PORTS[st.sel] || [],
+      regs: REGS, target: st.target, onTarget: (id) => this.patch({ target: id }),
+      regRows: REGS.filter((r) => !r.at || st.level !== 'L1').map((r) => ({
+        ...r,
+        valueColor: r.valueColor || VIOLET,
+        bg: r.id === st.target ? 'color-mix(in oklch, oklch(0.62 0.19 255) 12%, oklch(0.20 0.011 258))' : 'oklch(0.20 0.011 258)',
+        border: r.id === st.target ? 'color-mix(in oklch, oklch(0.62 0.19 255) 40%, transparent)' : 'oklch(0.26 0.011 258)',
+        onClick: () => this.patch({ target: r.id }),
+      })),
+      trace: st.trace.length ? st.trace : [this.traceFor(0)],
+      showWave: this.props.showWaveform !== false,
+      roadmap: ROADMAP, refSignals: REF_SIGNALS, refBlocks: REF_BLOCKS,
+    };
+    const scene = st.level === 'L2' ? this.sceneL2() : st.level === 'L3' ? this.sceneL3() : st.level === 'L4' ? this.sceneL4() : this.sceneL1();
+    return Object.assign(base, scene);
+  }
+}
+</script>
+</body>
+</html>
