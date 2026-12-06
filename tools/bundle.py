@@ -88,6 +88,10 @@ def from_dc(dc, seed, dst):
         if n != 1:
             sys.exit("expected one ./%s.js script tag in %s, found %d" % (name, dc, n))
     t = re.sub(r'<template id="__bundler_thumbnail">.*?</template>', "", t, flags=re.S)
+    # The bundler stores case-sensitive SVG attributes under sc-camel-* names.
+    for attr in ("viewBox", "refX", "refY", "markerWidth", "markerHeight"):
+        kebab = re.sub(r"([A-Z])", lambda m: "-" + m.group(1).lower(), attr)
+        t = re.sub(r'(?<=[\s"\'])%s=' % attr, "sc-camel-%s=" % kebab, t)
     (seed / "template.html").write_text(t)
     pack(seed, dst)
 
