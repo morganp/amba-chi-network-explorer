@@ -3,11 +3,9 @@
 .DS_Store
 .icloud
 
-# Claude Design source + runtime, pulled from the design project.
-# Only the bundled public/CHI-Network-Explorer.html is committed.
-public/CHI-Network-Explorer.dc.html
+# Source is committed (src/) now that Claude Design is gone.
+# Stale Design-era leftovers:
 public/ProtocolExplorer.html
 public/support.js
 public/ds-base.js
 public/_ds/
-design/
