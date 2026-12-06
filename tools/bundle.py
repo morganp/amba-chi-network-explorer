@@ -3,6 +3,11 @@
 
     python3 tools/bundle.py unpack public/ATB-Network-Explorer.html src/
     python3 tools/bundle.py pack   src/ public/ACE-Network-Explorer.html
+    python3 tools/bundle.py from-dc source.dc.html seed-src/ public/X-Network-Explorer.html
+
+from-dc builds a bundle from a bare Design Component source (script src="./support.js"
+and "./ds-base.js") by reusing the runtime, design kit and fonts of a seed directory
+made by unpack from a finished bundle that uses the same kit (the AHB bundle does).
 
 Bundle layout: an outer HTML loader plus four JSON script tags
 (__bundler/manifest, ext_resources, page_order, template). The manifest holds
@@ -71,7 +76,25 @@ def pack(src, dst):
     print("packed %s (%d bytes)" % (dst, len(s)))
 
 
+def from_dc(dc, seed, dst):
+    seed = Path(seed)
+    seed_t = (seed / "template.html").read_text()
+    ids = re.findall(r'<script src="([0-9a-f-]{36})"', seed_t)
+    if len(ids) < 2:
+        sys.exit("seed template needs the support.js and ds-base.js script tags")
+    t = Path(dc).read_text()
+    for name, uid in zip(("support", "ds-base"), ids):
+        t, n = re.subn(r'<script src="\./%s\.js"' % re.escape(name), '<script src="%s"' % uid, t)
+        if n != 1:
+            sys.exit("expected one ./%s.js script tag in %s, found %d" % (name, dc, n))
+    t = re.sub(r'<template id="__bundler_thumbnail">.*?</template>', "", t, flags=re.S)
+    (seed / "template.html").write_text(t)
+    pack(seed, dst)
+
+
 if __name__ == "__main__" and len(sys.argv) == 4 and sys.argv[1] in ("unpack", "pack"):
     (unpack if sys.argv[1] == "unpack" else pack)(sys.argv[2], sys.argv[3])
+elif __name__ == "__main__" and len(sys.argv) == 5 and sys.argv[1] == "from-dc":
+    from_dc(sys.argv[2], sys.argv[3], sys.argv[4])
 else:
     sys.exit(__doc__)

@@ -3,8 +3,9 @@
 .DS_Store
 .icloud
 
-# Source is committed (src/) now that Claude Design is gone.
-# Stale Design-era leftovers:
+# Build leftovers. Source lives in source/, bundle in public/.
+src/
+public/*.dc.html
 public/ProtocolExplorer.html
 public/support.js
 public/ds-base.js

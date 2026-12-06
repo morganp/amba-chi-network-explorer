@@ -13,37 +13,31 @@ Claude Design is no longer available. Build the page locally, with no platform e
   it `ProtocolExplorer.html` or `index.html`.
 - No spaces in file names. All references relative. Project meta (`CLAUDE.md`,
   `README.md`) stays at the repo root, never in `public/`.
-- The editable source lives in `src/` and **is committed**. `public/CHI-Network-Explorer.html` is
-  generated from it and is committed too.
+- The editable source is `source/CHI-Network-Explorer.dc.html`. `public/CHI-Network-Explorer.html` is generated from it and is committed too.
 
 ## Build workflow
 
-`tools/bundle.py` (standard library only) unpacks and repacks the bundle format:
+`tools/bundle.py` (standard library only) builds the bundle. The page is written as a
+Design Component source, `source/CHI-Network-Explorer.dc.html` (`<x-dc>` markup, React, and the two
+tags `<script src="./support.js">` and `<script src="./ds-base.js">`). The runtime, the
+AMBA design kit (`AMBADesignKit_f511ca.ExplorerShell`) and fonts come from a finished
+sibling bundle that uses the same kit; the AHB bundle is the seed.
 
 ```bash
-python3 tools/bundle.py unpack <bundle.html> src/     # bundle -> editable source
-python3 tools/bundle.py pack   src/ public/CHI-Network-Explorer.html   # editable source -> bundle
+SEED=~/code/web/morganp.github.io/content/amba-ahb-network-explorer/public/AHB-Network-Explorer.html
+python3 tools/bundle.py unpack $SEED /tmp/seed-chi
+python3 tools/bundle.py from-dc source/CHI-Network-Explorer.dc.html /tmp/seed-chi public/CHI-Network-Explorer.html
 ```
 
-`src/template.html` is the page: a Design Component (`<x-dc>` markup plus React),
-with fonts and the `support.js` runtime as files in `src/assets/` referenced by uuid.
-Edit `src/template.html` directly. Keep the uuid references, and leave `src/assets/`
-and the `*.json` files alone unless adding a font or script.
+Other commands: `unpack <bundle> <dir>` and `pack <dir> <bundle>` for editing a bundle
+that has no source file. Only `source/` and `public/CHI-Network-Explorer.html` are committed.
+For layout, copy the AXI, APB, LPI, ATB and AHB Network Explorer pages (their bundles
+are in `~/code/web/morganp.github.io/content/amba-*-network-explorer/public/`). AXI is
+the primary style reference.
 
-First build: seed `src/` from a finished sibling so the header, panels, node and edge
-drawing, inspector and controls carry over, then replace the protocol content:
-
-```bash
-python3 tools/bundle.py unpack ~/code/web/morganp.github.io/content/amba-atb-network-explorer/public/ATB-Network-Explorer.html src/
-```
-
-(AXI, APB, LPI, ATB and AHB bundles are in the blog repo submodules under
-`~/code/web/morganp.github.io/content/amba-*-network-explorer/public/`. AXI is the
-primary style reference. Rename the `<title>`, accent and header text.)
-
-Check before finishing: pack, open `public/CHI-Network-Explorer.html` from `file://` in a browser,
-confirm the loader finishes, nothing is blank, and the console has no errors.
-Preview with the Chrome tools or `open public/CHI-Network-Explorer.html`.
+Check before finishing: build, serve `public/` with
+`python3 -m http.server --bind 127.0.0.1 --directory public`, open the page, confirm
+the loader finishes, nothing is blank, and click through the controls.
 
 ## Style
 
@@ -73,8 +67,8 @@ the pill out.
 
 ## Before you say it is done
 
-1. `public/CHI-Network-Explorer.html` is freshly packed from `src/` and renders from `file://`.
-2. `git status` shows only `src/`, `public/CHI-Network-Explorer.html` and docs as changed.
+1. `public/CHI-Network-Explorer.html` is freshly built from `source/` and renders from `file://`.
+2. `git status` shows only `source/`, `public/CHI-Network-Explorer.html` and docs as changed.
 3. Commit and push to `main`, then tell the user so the blog submodule can be added.
 
 Blog-side wiring (done by the user's blog session, not here): submodule at
