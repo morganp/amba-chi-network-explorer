@@ -4,40 +4,49 @@ Interactive single-page explorer for networks of AMBA CHI components: mesh of re
 Part of the AMBA explorer family. The blog at lizard-spock.co.uk serves it from the
 AMBA Explorer folder, so the file name is a contract.
 
-## Deliverable (read first)
+## Source of truth and bundle
 
-Claude Design is no longer available. Build the page locally, with no platform export.
+Standard layout for every AMBA network explorer repo (the blog imports them as submodules):
 
-- **One self-contained bundled HTML file named exactly `public/CHI-Network-Explorer.html`.**
-  The blog copies it by that name and the hub links to it by that name. Do not name
-  it `ProtocolExplorer.html` or `index.html`.
-- No spaces in file names. All references relative. Project meta (`CLAUDE.md`,
-  `README.md`) stays at the repo root, never in `public/`.
-- The editable source is `source/CHI-Network-Explorer.dc.html`. `public/CHI-Network-Explorer.html` is generated from it and is committed too.
+| Path | Role | Committed |
+|---|---|---|
+| `CLAUDE.md` | these rules | yes |
+| `public/ProtocolExplorer.dc.html` | the only editable source | yes |
+| `public/ProtocolExplorer.html` | compiled standalone bundle, about 2 MB | yes |
+| `public/support.js`, `ds-base.js`, `_ds/` | design runtime and AMBA design kit | no (git-ignored) |
 
-## Build workflow
+Never edit `public/ProtocolExplorer.html`. The blog copies it into the AMBA Explorer
+site as `CHI-Network-Explorer.html`, so the file name here must stay `ProtocolExplorer.html`.
+Do not rename it to `index.html`.
 
-`tools/bundle.py` (standard library only) builds the bundle. The page is written as a
-Design Component source, `source/CHI-Network-Explorer.dc.html` (`<x-dc>` markup, React, and the two
-tags `<script src="./support.js">` and `<script src="./ds-base.js">`). The runtime, the
-AMBA design kit (`AMBADesignKit_f511ca.ExplorerShell`) and fonts come from a finished
-sibling bundle that uses the same kit; the AHB bundle is the seed.
+### Rebuild after every visible change
+
+In Claude artifacts or Claude Design:
+
+    super_inline_html:
+      input_path:  public/ProtocolExplorer.dc.html
+      output_path: public/ProtocolExplorer.html
+
+In Claude Code (no `super_inline_html`): use the local fallback, which rewrites the SVG
+attributes (`viewBox`, `refX`, `refY`, `markerWidth`, `markerHeight` to `sc-camel-*`)
+and points the runtime tags at embedded assets. It seeds the runtime, design kit and
+fonts from a finished sibling bundle:
 
 ```bash
 SEED=~/code/web/morganp.github.io/content/amba-ahb-network-explorer/public/AHB-Network-Explorer.html
 python3 tools/bundle.py unpack $SEED /tmp/seed-chi
-python3 tools/bundle.py from-dc source/CHI-Network-Explorer.dc.html /tmp/seed-chi public/CHI-Network-Explorer.html
+python3 tools/bundle.py from-dc public/ProtocolExplorer.dc.html /tmp/seed-chi public/ProtocolExplorer.html
 ```
 
-Other commands: `unpack <bundle> <dir>` and `pack <dir> <bundle>` for editing a bundle
-that has no source file. Only `source/` and `public/CHI-Network-Explorer.html` are committed.
-For layout, copy the AXI, APB, LPI, ATB and AHB Network Explorer pages (their bundles
-are in `~/code/web/morganp.github.io/content/amba-*-network-explorer/public/`). AXI is
-the primary style reference.
+The fallback does not add the splash thumbnail that `super_inline_html` adds. Prefer
+`super_inline_html` when it is available.
 
-Check before finishing: build, serve `public/` with
-`python3 -m http.server --bind 127.0.0.1 --directory public`, open the page, confirm
-the loader finishes, nothing is blank, and click through the controls.
+Check before finishing: serve `public/` (`python3 -m http.server --bind 127.0.0.1
+--directory public`), open the bundle, click through every level and view, and confirm
+the console has no errors beyond a storage-access warning.
+
+Keep `<title>CHI Network Explorer</title>` in both the document head and `<helmet>`.
+Without the head title the bundle splash reads "Bundled Page".
 
 ## Style
 
@@ -67,9 +76,8 @@ the pill out.
 
 ## Before you say it is done
 
-1. `public/CHI-Network-Explorer.html` is freshly built from `source/` and renders from `file://`.
-2. `git status` shows only `source/`, `public/CHI-Network-Explorer.html` and docs as changed.
-3. Commit and push to `main`, then tell the user so the blog submodule can be added.
+1. `public/ProtocolExplorer.html` is rebuilt from `public/ProtocolExplorer.dc.html`.
+2. Commit and push to `main` (not a side branch), then tell the user so the blog submodule can be updated.
 
-Blog-side wiring (done by the user's blog session, not here): submodule at
+Blog-side wiring (done in the blog repo, not here): submodule at
 `content/amba-chi-network-explorer`, one rsync line in `copy-webapps`, a Network pill on the protocol page.

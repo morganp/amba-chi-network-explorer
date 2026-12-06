@@ -3,10 +3,7 @@
 .DS_Store
 .icloud
 
-# Build leftovers. Source lives in source/, bundle in public/.
-src/
-public/*.dc.html
-public/ProtocolExplorer.html
+# Design runtime, pulled from the design project. Source, CLAUDE.md and bundle are committed.
 public/support.js
 public/ds-base.js
 public/_ds/
