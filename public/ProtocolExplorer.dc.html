@@ -273,6 +273,7 @@ const DIM = 'oklch(0.5 0.01 258)';
 const VIOLET = 'oklch(0.72 0.15 300)';
 const PAY = 'oklch(0.76 0.025 258)';
 const RED = 'oklch(0.72 0.17 25)';
+const BRK = 'oklch(0.72 0.17 25)';
 const IDLE = 'oklch(0.58 0.008 258)';
 /* TxnID tints: wire colour always means channel, never ID. Hues 122 and 357 are checked clear of
    both assignment lists. The assignment is permanent: re-check both lists before repicking. */
@@ -650,6 +651,7 @@ class Component extends DCLogic {
     sel: 'cmn',
     mode: this.props.startMode === 'WRITE' ? 'write' : 'read',
     stall: false,
+    viol: false,
     target: 'a0',
     rq: 'shared',
     f1: 'UD',
@@ -702,13 +704,14 @@ class Component extends DCLogic {
     P(2 + s, 'R', 'o', 'req', 'WriteNoSnpFull', 'rqS');
     P(3 + s, 'R', 'b', 'rsp', 'CompDBIDResp', 'rsS');
     P(4 + s, 'L', 'b', 'rsp', 'CompDBIDResp', 'rsM');
+    if (st.viol) return { bad, s, list, period: 7 + s };
     P(5 + s, 'L', 'o', 'dat', 'NCBWrData', 'wdM');
     P(6 + s, 'R', 'o', 'dat', 'NCBWrData', 'wdS');
     return { bad, s, list, period: 8 + s };
   }
 
   evL2(st) {
-    const br = this.branch(st), bad = br === 2, s = !bad && st.stall ? 1 : 0, w = st.mode === 'write';
+    const real = this.branch(st), bad = real === 2, br = st.viol && !bad ? 1 - real : real, s = !bad && st.stall ? 1 : 0, w = st.mode === 'write';
     const list = [], P = this.mk(list);
     const rop = w ? 'WriteNoSnpFull' : 'ReadNoSnp';
     const rsp = w ? 'rsp' : 'dat', rop2 = w ? 'CompDBIDResp' : 'CompData';
@@ -901,6 +904,7 @@ class Component extends DCLogic {
       ? 'Link idle. ' + a + ' is armed, but it matches no region in the CMN-700 address map.'
       : 'Link idle. No flit is pending on any channel, and every sender holds the credits it was given when the link came up.' };
     const ev = this.evAt(e.list, t);
+    if (!ev && this.state.viol && w && !e.bad && t > 0) return { cycle: t, state: 'NO DBID', color: BRK, text: 'Broken rule: no NCBWrData flit is sent. The data flit carries the DBID as its TxnID, and this RN-F did not keep the DBID from CompDBIDResp, so it cannot label the data. SN-F0 is holding a buffer for a write that never arrives, and the requester’s tracker slot never frees. A requester must hold the DBID until the data has been sent.' };
     if (!ev) return { cycle: t, state: 'IDLE', color: IDLE, text: e.bad
       ? 'Finished with an error response. Every request is answered: an unanswered one would leave the requester waiting forever.'
       : 'Transaction finished. The link returns to idle until the next request flit is issued.' };
@@ -914,7 +918,9 @@ class Component extends DCLogic {
       cdS: 'SN-F0 returns CompData on DAT: the line, tagged with the same TxnID. A response carries no address, so the TxnID is the only thing that says which request this answers.',
       cdM: 'CompData reaches the RN-F, RespErr = OK, data = ' + this.rdata() + '. The read is complete. No CompAck is needed: a non-snooping read granted nothing that has to be confirmed.',
       rsS: 'SN-F0 answers on RSP with CompDBIDResp: Comp, meaning the write is ordered, and DBID, naming the buffer it has reserved for the data.',
-      rsM: 'CompDBIDResp reaches the RN-F. The DBID in it is what the data flit will carry as its TxnID, and the RN-F may not send the data until it has it.',
+      rsM: this.state.viol
+        ? 'CompDBIDResp reaches the RN-F, but the RN-F does not capture the DBID in it. The data flit has to carry that DBID as its TxnID, so with no DBID it cannot send the write data.'
+        : 'CompDBIDResp reaches the RN-F. The DBID in it is what the data flit will carry as its TxnID, and the RN-F may not send the data until it has it.',
       wdM: e.bad
         ? 'The RN-F sends NCBWrData anyway: it was given a DBID, so the data phase still happens. The interconnect discards it. Nothing is mapped here and SN-F0 never saw the address.'
         : 'NCBWrData leaves the RN-F on DAT, ' + WDATA + ', carrying the DBID as its TxnID. Data was held back until now: a write needs a buffer before a single flit of data moves.',
@@ -940,7 +946,9 @@ class Component extends DCLogic {
     const rn = w ? 'CompDBIDResp' : 'CompData';
     const X = {
       o1: nm + ' ' + ev.op + ' crosses the requester’s link to XP0, spending one link credit. The address has been captured, not yet looked at.',
-      o2: e.bad
+      o2: !e.bad && this.state.viol
+        ? 'Broken rule: XP0 stamps TgtID = ' + hn + ', but ' + a + ' lies in HN-F' + (1 - br) + '’s range. Every address has exactly one home node, and that node alone holds its snoop filter entry and tracker. ' + hn + ' is not home for this line, so it can neither track nor snoop the copies of it, and coherence for the line is split between two home nodes.'
+        : e.bad
         ? 'XP0 compares ' + a + ' against the RN-SAM regions and matches neither, so it stamps the default target’s TgtID on the flit. The lookup happens here, once.'
         : 'XP0 looks ' + a + ' up in the RN-SAM, matches ' + hn + ' (' + region + ') and stamps TgtID = ' + hn + ' on the flit. After this nothing decodes the address again: the mesh routes on TgtID.',
       o3: e.bad
@@ -1161,7 +1169,7 @@ class Component extends DCLogic {
         controls: [
           { label: 'READ', on: !w, color: C_DAT, onClick: () => this.patch({ mode: 'read', sel: 'cpu' }) },
           { label: 'WRITE', on: w, color: C_REQ, onClick: () => this.patch({ mode: 'write', sel: 'cpu' }) },
-        ],
+        ].concat(w && !bad ? [{ label: 'BREAK IT: DROP DBID', on: st.viol, color: BRK, onClick: () => this.patch({ viol: !st.viol, sel: 'cpu' }) }] : []),
       },
       {
         key: 'cmn', label: 'CMN-700', sub: 'CoreLink coherent mesh', range: '1 RN-F port → 1 SN-F port · packets',
@@ -1306,7 +1314,7 @@ class Component extends DCLogic {
           : E('s1', 'o') ? 'captured ' + a
           : E('s1', 'b') || E('s2', 'b') ? 'response → RN-F' : 'idle',
         stateColor: E('s2', 'o') ? (bad ? RED : CHI) : E('s1', 'o') ? C_REQ : E('s1', 'b') || E('s2', 'b') ? (bad ? RED : C_RSP) : IDLE,
-        onClick: () => this.setState({ sel: 'xp0' }), controls: [],
+        onClick: () => this.setState({ sel: 'xp0' }), controls: bad ? [] : [{ label: 'BREAK IT: WRONG HOME NODE', on: st.viol, color: BRK, onClick: () => this.patch({ viol: !st.viol, sel: 'xp0' }) }],
       },
       {
         key: 'mesh', label: 'mesh', sub: 'routers · routing by TgtID', range: 'X then Y · no address decode',
@@ -1415,6 +1423,8 @@ class Component extends DCLogic {
         ? 'Nothing issued. The RN-SAM has two regions in it, 0x8000_0000 · 256MB → HN-F0 and 0xA000_0000 · 256MB → HN-F1, and everything else goes to the default target.'
         : bad
         ? a + ' matches neither region: it sits above HN-F0’s 256MB window and below HN-F1’s. The RN-SAM stamps the default target’s TgtID, which answers with RespErr = NDERR on ' + (w ? 'RSP' : 'DAT') + '.'
+        : st.viol
+        ? 'ADDR ' + a + ' belongs to HN-F' + (1 - br) + ', but the RN-SAM has been broken to stamp TgtID = ' + hn + '. The flit goes to a home node that does not own the line.'
         : 'ADDR ' + a + ' matches ' + hn + ' (' + (br === 1 ? '0xA000_0000 · 256MB' : '0x8000_0000 · 256MB') + ') → ' + sub + '. The RN-SAM stamps TgtID = ' + hn + ' once, at XP0; nothing after it decodes the address. Regions may not overlap, so exactly one can match.',
       waveScope: 'REQUESTER PORT, HOME NODE AND ' + (bad ? 'DEFAULT TARGET' : sub),
       waveRows: geo.waveRows, waveHdr: geo.waveHdr,
@@ -1778,7 +1788,7 @@ class Component extends DCLogic {
       levels: LEVELS, level: st.level,
       onLevel: (id) => this.patch({
         level: id,
-        sel: id === 'L2' ? 'mesh' : id === 'L3' ? 'hnf0' : id === 'L4' ? 'xp0' : 'cmn',
+        sel: id === 'L2' ? 'mesh' : id === 'L3' ? 'hnf0' : id === 'L4' ? 'xp0' : 'cmn', viol: false,
         target: id === 'L1' && (REGS.find((x) => x.id === st.target) || {}).at ? 'a0' : st.target,
       }),
       levelTitle: TITLES[st.level], levelNote: NOTES[st.level],
