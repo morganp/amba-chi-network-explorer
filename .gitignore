@@ -3,13 +3,11 @@
 .DS_Store
 .icloud
 
-# Local-only for now
-CLAUDE.md
-
 # Claude Design source + runtime, pulled from the design project.
-# Only the bundled public/ProtocolExplorer.html is committed.
-# CHI source is committed until the bundled page is built
-#public/ProtocolExplorer.dc.html
+# Only the bundled public/CHI-Network-Explorer.html is committed.
+public/CHI-Network-Explorer.dc.html
+public/ProtocolExplorer.html
 public/support.js
 public/ds-base.js
 public/_ds/
+design/
