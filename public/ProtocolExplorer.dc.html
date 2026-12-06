@@ -19,15 +19,15 @@
 <div>
 <div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.22em;color:oklch(0.76 0.14 255)">NETWORK · CHI</div>
 <div style="font-size:40px;font-weight:700;letter-spacing:-.022em;margin:16px 0 20px;text-wrap:pretty">{{ levelTitle }}</div>
-<p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:0">CHI sends a transfer as <strong style="color:oklch(0.93 0.005 258)">flits</strong> on four independent channels — <strong style="color:oklch(0.72 0.14 215)">REQ</strong> carries a request out, <strong style="color:oklch(0.86 0.13 180)">RSP</strong> carries completions and acknowledgements, <strong style="color:oklch(0.78 0.16 52)">DAT</strong> carries data in either direction, and <strong style="color:oklch(0.70 0.17 317)">SNP</strong> carries snoops from a home node to a cache. A flit moves only when the sender holds a <strong style="color:oklch(0.93 0.005 258)">link credit</strong> for that channel: the receiver hands out one credit per buffer it has free, so there is no READY to wait for, and a sender with no credit simply holds the flit.</p>
+<p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:0">CHI sends a transfer as <strong style="color:oklch(0.93 0.005 258)">flits</strong> on four independent channels: <strong style="color:oklch(0.72 0.14 215)">REQ</strong> carries a request out, <strong style="color:oklch(0.86 0.13 180)">RSP</strong> carries completions and acknowledgements, <strong style="color:oklch(0.78 0.16 52)">DAT</strong> carries data in either direction, and <strong style="color:oklch(0.70 0.17 317)">SNP</strong> carries snoops from a home node to a cache. A flit moves only when the sender holds a <strong style="color:oklch(0.93 0.005 258)">link credit</strong> for that channel: the receiver hands out one credit per buffer it has free, so there is no READY to wait for, and a sender with no credit simply holds the flit.</p>
 <p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:16px 0 0">A requester is never wired to a memory. The <strong style="color:oklch(0.93 0.005 258)">home node</strong> sits between them because someone has to decide which cache holds a line and whether it must be snooped before anyone else may use it: it orders every request for its addresses, keeps a snoop filter, and reads memory only if no cache has the data. To the CPU it looks like one memory covering the whole address space; to the DRAM controller it looks like one requester.</p>
-<p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:16px 0 0">This network is <strong style="color:oklch(0.93 0.005 258)">packet-switched, not mux-based</strong>. A CMN-700 does not give each transfer its own wires: every flit carries the node IDs of its sender and its target and a transaction ID, and a mesh of crosspoints forwards it hop by hop toward that target. A home node ends each request and starts a new one rather than passing it through.</p>
+<p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:16px 0 0">This network is <strong style="color:oklch(0.93 0.005 258)">packet-switched, not mux-based</strong>. A CMN-700 does not give each transfer its own wires: every request, response and data flit carries the node IDs of its sender and its target and a transaction ID, and a mesh of crosspoints forwards it hop by hop toward that target. Snoop flits carry no target, because the interconnect chooses which nodes to snoop. A home node ends each request and starts a new one rather than passing it through.</p>
 <p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:16px 0 0">Every block is clickable. Press <strong style="color:oklch(0.93 0.005 258)">READ</strong> or <strong style="color:oklch(0.93 0.005 258)">WRITE</strong> on the CPU, pick a target address, then press <strong style="color:oklch(0.93 0.005 258)">1 CLK</strong> to advance the model one cycle. <strong style="color:oklch(0.85 0.15 90)">Amber</strong> on a wire is a flit held back because the receiver has no credit for it. Grey wires are idle and never move.</p>
 
 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:26px;max-width:1000px">
 <div style="padding:16px 18px 17px;background:oklch(0.155 0.012 258);border:1px solid oklch(0.26 0.011 258);border-top:2px solid oklch(0.76 0.14 255);border-radius:12px">
 <div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.76 0.14 255);margin-bottom:9px">1 · ROUTE</div>
-<div style="font-size:14px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty">A system address map turns the address into a TgtID once, at the requester’s crosspoint. After that the mesh forwards on TgtID alone — nothing downstream decodes the address again, and the route is a property of the flit, not of a wire.</div>
+<div style="font-size:14px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty">A system address map turns the address into a TgtID once, at the requester’s crosspoint. After that the mesh forwards on TgtID alone. Nothing downstream decodes the address again, and the route is a property of the flit, not of a wire.</div>
 </div>
 <div style="padding:16px 18px 17px;background:oklch(0.155 0.012 258);border:1px solid oklch(0.26 0.011 258);border-top:2px solid oklch(0.76 0.14 255);border-radius:12px">
 <div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.76 0.14 255);margin-bottom:9px">2 · SERIALISE</div>
@@ -90,11 +90,11 @@
 <div style="margin-top:22px;padding-top:18px;border-top:1px solid oklch(0.26 0.011 258)">
 <div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.22em;color:oklch(0.48 0.01 258);margin-bottom:14px">NAMES ON THIS CANVAS</div>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(288px,1fr));gap:11px 26px">
-<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">CMN-700</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">CoreLink Coherent Mesh Network — the configurable mesh of crosspoints that connects requesters, home nodes and memory controllers.</span></div>
-<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">RN-F</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">Request Node, <strong style="color:oklch(0.86 0.005 258);font-weight:600">F</strong>ully coherent — a requester that has a cache, such as a CPU cluster. It is the only kind of node that can be snooped, which is why it is the one with an SNP port.</span></div>
-<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">HN-F</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">Home Node, <strong style="color:oklch(0.86 0.005 258);font-weight:600">F</strong>ully coherent — owns a slice of the address space. Orders requests to each line, holds the snoop filter, and fetches from memory when no cache has the data. Drawn at L2.</span></div>
-<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">SN-F</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">Subordinate Node — the memory side, usually a DRAM controller. It only answers, has no cache and no SNP port. Older documents say slave node, which is why the abbreviation still reads SN.</span></div>
-<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">XP</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">Crosspoint — a mesh router with device ports. The requester plugs into one, and it forwards flits toward their TgtID.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">CMN-700</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">CoreLink Coherent Mesh Network: the configurable mesh of crosspoints that connects requesters, home nodes and memory controllers.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">RN-F</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">Request Node, <strong style="color:oklch(0.86 0.005 258);font-weight:600">F</strong>ully coherent: a requester that has a cache, such as a CPU cluster. It is the node whose cached data is snooped, which is why it has an SNP port.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">HN-F</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">Home Node, <strong style="color:oklch(0.86 0.005 258);font-weight:600">F</strong>ully coherent: owns a slice of the address space. Orders requests to each line, holds the snoop filter, and fetches from memory when no cache has the data. Drawn at L2.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">SN-F</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">Subordinate Node: the memory side, usually a DRAM controller. It only answers, has no cache and no SNP port. Older documents say slave node, which is why the abbreviation still reads SN.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">XP</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">Crosspoint: a mesh router with device ports. The requester plugs into one, and it forwards flits toward their TgtID.</span></div>
 <div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">SAM</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">System address map: the table that turns an address into the TgtID of the node that owns it. Looked up once, at injection. Drawn at L2.</span></div>
 <div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.72 0.17 25)">default<br />target</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">The responder the address map sends an unmapped address to, so the requester always gets an answer. Configurable in a real system. Drawn at L2.</span></div>
 <div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.76 0.14 255)">flit</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">One unit of one channel. A request is one REQ flit; a 64-byte line is one to four DAT flits, depending on the data width of the link.</span></div>
@@ -116,8 +116,8 @@
 <div>
 <div style="margin-bottom:17px;padding:14px 15.5px 15px;background:oklch(0.155 0.012 258);border:1px solid oklch(0.26 0.011 258);border-left:2px solid oklch(0.85 0.15 90);border-radius:0 11px 11px 0">
 <div style="font:600 10.5px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.85 0.15 90);margin-bottom:9px">WHY EVERY FLIT CARRIES A TxnID</div>
-<div style="font-size:13.5px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty">Until now the requester had one transaction outstanding, so a returning response could only belong to it — order alone identified it. Two at once breaks that, because <strong style="color:oklch(0.93 0.005 258)">RSP and DAT flits carry no address</strong>: neither channel has a field saying which request it answers.</div>
-<div style="font-size:13.5px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty;margin-top:9px">So the request carries a tag — <span style="font-family:'JetBrains Mono',monospace;color:oklch(0.85 0.15 90)">TxnID</span> — and every response and data flit quotes it back. A write’s response also hands out a <span style="font-family:'JetBrains Mono',monospace;color:oklch(0.85 0.15 90)">DBID</span>, and the data flits carry that as their TxnID. The tag is the only thing tying an answer to its question, which is what lets responses arrive in any order and data flits interleave.</div>
+<div style="font-size:13.5px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty">Until now the requester had one transaction outstanding, so a returning response could only belong to it: order alone identified it. Two at once breaks that, because <strong style="color:oklch(0.93 0.005 258)">RSP and DAT flits carry no address</strong>: neither channel has a field saying which request it answers.</div>
+<div style="font-size:13.5px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty;margin-top:9px">So the request carries a tag, <span style="font-family:'JetBrains Mono',monospace;color:oklch(0.85 0.15 90)">TxnID</span>, and every response and data flit quotes it back. A write’s response also hands out a <span style="font-family:'JetBrains Mono',monospace;color:oklch(0.85 0.15 90)">DBID</span>, and the data flits carry that as their TxnID. The tag is the only thing tying an answer to its question, which is what lets responses arrive in any order and data flits interleave.</div>
 <div style="font-size:13.5px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty;margin-top:9px">Unlike an AXI ID, a TxnID <strong style="color:oklch(0.93 0.005 258)">does not travel the whole path</strong>. <span style="font-family:'JetBrains Mono',monospace;color:oklch(0.85 0.15 90)">HN-F0</span> ends the CPU’s request, issues one of its own to memory with a TxnID of its own choosing, and puts the CPU’s back on the answer. A TxnID is only unique per sender.</div>
 <div style="display:flex;gap:8px;margin-top:12px">
 <div style="flex:1;padding:7px 9px;border-radius:6px;background:color-mix(in oklch, oklch(0.84 0.15 122) 14%, transparent);border:1px solid color-mix(in oklch, oklch(0.84 0.15 122) 38%, transparent);font:600 10.5px/1.4 'JetBrains Mono',monospace;color:oklch(0.84 0.15 122)">TxnID 0 → SN-F0</div>
@@ -386,7 +386,7 @@ const ROADMAP = [
     what: 'Replace the CMN-700 box with its real parts and give it a second subordinate, so address decode has something to decide. The decode happens once, at the requester’s crosspoint, and every later hop routes on the TgtID it produced.',
     bullets: [
       { k: 'ADDS', v: 'XP0 with its RN-SAM · mesh routing · HN-F0, HN-F1 · default target' },
-      { k: 'FLITS', v: 'SrcID, TgtID and TxnID on every flit; the home node re-issues each request with its own' },
+      { k: 'FLITS', v: 'SrcID, TgtID and TxnID on request, response and data flits; the home node re-issues each request with its own' },
       { k: 'CONTROLS', v: 'Target SN-F0, SN-F1 or the unmapped address; READ / WRITE; NO CREDIT 1 CLK on the memory-side link' },
       { k: 'TEACHES', v: 'Packet switching: the flit carries its own route; the home node is a node, not a mux; no downstream block decodes the address again' },
     ],
@@ -444,9 +444,9 @@ const PORTS = {
   cpu: [
     { name: 'TXREQFLITV / FLIT', note: 'out · request flits', color: C_REQ },
     { name: 'TXRSPFLITV / FLIT', note: 'out · CompAck, snoop responses', color: C_RSP },
-    { name: 'TXDATFLITV / FLIT', note: 'out · write data', color: C_DAT },
+    { name: 'TXDATFLITV / FLIT', note: 'out · write data, SnpRespData', color: C_DAT },
     { name: 'RXRSPFLITV / FLIT', note: 'in · Comp, CompDBIDResp', color: C_RSP },
-    { name: 'RXDATFLITV / FLIT', note: 'in · CompData, snoop data', color: C_DAT },
+    { name: 'RXDATFLITV / FLIT', note: 'in · CompData', color: C_DAT },
     { name: 'RXSNPFLITV / FLIT', note: 'in · snoops, from L3 on', color: C_SNP },
   ],
   cpu1: [
@@ -510,7 +510,7 @@ const PORTS = {
 const INFO = {
   cmn: {
     name: 'CMN-700', sub: 'CoreLink coherent mesh network · packet-switched, not a mux',
-    prose: 'A mesh of crosspoints that carries flits between nodes. Nothing here is a dedicated wire per transfer: every flit carries a SrcID, a TgtID and a TxnID, and the crosspoints forward it hop by hop toward its TgtID. A system address map chooses the TgtID once, and home nodes serialise access to each cache line.',
+    prose: 'A mesh of crosspoints that carries flits between nodes. Nothing here is a dedicated wire per transfer: every request, response and data flit carries a SrcID, a TgtID and a TxnID, and the crosspoints forward it hop by hop toward its TgtID. A system address map chooses the TgtID once, and home nodes serialise access to each cache line.',
     rules: [
       'Four channels, four independent flit streams: REQ, RSP, DAT and SNP. A full DAT buffer cannot block a REQ.',
       'A flit moves only when the sender holds a link credit for that channel. Credits are the only link-level backpressure.',
@@ -583,7 +583,7 @@ const INFO = {
   },
   dtgt: {
     name: 'default target', sub: 'Inside the CMN-700 · answers unmatched addresses',
-    prose: 'Not a memory and not visible to software: a small responder the address map sends unmapped requests to, so none is left unanswered. It returns RespErr = NDERR, a non-data error, on RSP for a write or on DAT for a read.',
+    prose: 'Not a memory and not visible to software: a small responder the address map sends unmapped requests to, so none is left unanswered. This page models its answer as RespErr = NDERR, a non-data error, on RSP for a write or on DAT for a read. In CMN-700 the default target is the HN-D, and an HN-F returns poison for a read and drops the write response, so check the TRM for the node you use.',
     rules: [
       'A request that cannot be served yet can be retried. One that can never be served has to be answered with an error. This model never retries.',
       'NDERR means nothing was corrupted but the request could not be served. DERR means data came back and it is bad.',
@@ -615,9 +615,9 @@ const REF_SIGNALS = [
   { name: 'LCRDV', meta: 'link', color: AMBER, note: 'Link credit valid. The receiver pulses it to hand the sender one flit of buffer space. Credits are counted per channel, the sender may not go below zero, and a returned credit is the receiver telling the sender a buffer has freed.' },
   { name: 'REQ flit', meta: 'REQ', color: C_REQ, note: 'Opcode, Addr, Size, TxnID, SrcID, TgtID and QoS, plus memory attributes. Carries the whole request: one REQ flit covers a whole cache line however many data flits follow.' },
   { name: 'RSP flit', meta: 'RSP', color: C_RSP, note: 'Opcode, TxnID, SrcID, TgtID, RespErr, Resp and DBID. No address and no data: Comp, CompDBIDResp, CompAck, SnpResp and the rest. This is the channel that completes things.' },
-  { name: 'DAT flit', meta: 'DAT', color: C_DAT, note: 'Opcode, TxnID, DBID, DataID, BE, Data, RespErr and Resp. CompData, NCBWrData and SnpRespData all travel here. A line is two to four flits depending on data width; DataID says which part of the line this one is.' },
-  { name: 'SNP flit', meta: 'SNP', color: C_SNP, note: 'Opcode, Addr, TxnID and SrcID. Runs only from a home node to a requester: SnpShared, SnpUnique and friends. A requester never sends one and an SN-F has no port for one.' },
-  { name: 'SrcID · TgtID', meta: 'routing', color: AMBER, note: 'Node IDs of the sender and the intended receiver, on every flit. The mesh routes on TgtID alone. Each node that re-issues a request puts its own SrcID on it.' },
+  { name: 'DAT flit', meta: 'DAT', color: C_DAT, note: 'Opcode, TxnID, DBID, DataID, BE, Data, RespErr and Resp. CompData, NCBWrData and SnpRespData all travel here. A 64-byte line is one, two or four flits at 512, 256 or 128-bit data width; DataID says which part of the line this one is.' },
+  { name: 'SNP flit', meta: 'SNP', color: C_SNP, note: 'Opcode, Addr, TxnID and SrcID. It has no TgtID: the interconnect decides which requesters to snoop. Runs only from a home node to a requester: SnpShared, SnpUnique and friends. A requester never sends one and an SN-F has no port for one.' },
+  { name: 'SrcID · TgtID', meta: 'routing', color: AMBER, note: 'Node IDs of the sender and the intended receiver, on request, response and data flits. The mesh routes on TgtID alone. Each node that re-issues a request puts its own SrcID on it.' },
   { name: 'TxnID', meta: 'ordering', color: AMBER, note: 'Chosen by the requester, unique per SrcID. RSP and DAT flits carry no address, so TxnID is the only thing that ties a response to its request. A node that re-issues a request allocates a TxnID of its own.' },
   { name: 'DBID', meta: 'ordering', color: AMBER, note: 'Data buffer ID. A response to a write hands the requester a DBID, and the write data flits then carry it back as their TxnID, so the receiver knows which buffer to fill.' },
   { name: 'DataID', meta: 'payload', color: VIOLET, note: 'Which part of the line a DAT flit carries. At 128-bit data width a 64-byte line is four flits, DataID 0 to 3; at 512-bit it is one flit.' },
@@ -630,16 +630,16 @@ const REF_SIGNALS = [
 ];
 
 const REF_BLOCKS = [
-  { name: 'RN-F', meta: 'requester', note: 'Fully coherent request node: a CPU cluster or any agent with a cache. It issues coherent and non-snooping requests, and it is the only kind of requester that can be snooped. Has the SNP port.' },
-  { name: 'RN-I · RN-D', meta: 'requester', note: 'I/O coherent request nodes, for agents without a cache that still need coherent access: a DMA engine, say. They issue requests but are never snooped. Not drawn here.' },
+  { name: 'RN-F', meta: 'requester', note: 'Fully coherent request node: a CPU cluster or any agent with a cache. It issues coherent and non-snooping requests, and its cache is the one the home node snoops. Has the SNP port.' },
+  { name: 'RN-I · RN-D', meta: 'requester', note: 'I/O coherent request nodes, for agents without a cache that still need coherent access: a DMA engine, say. An RN-I is never snooped. An RN-D also accepts DVM messages on its snoop channel. Not drawn here.' },
   { name: 'HN-F', meta: 'home', note: 'Fully coherent home node: serialises requests per line, owns a snoop filter, may hold a system-level cache, and fetches from memory when no cache has the data. Drawn at L2.' },
   { name: 'HN-I', meta: 'home', note: 'I/O home node, in front of peripherals: serialises non-cacheable traffic and has no snoop filter. Not drawn here.' },
   { name: 'SN-F', meta: 'subordinate', note: 'Subordinate node for normal memory, typically a DRAM controller. Only answers requests; four ports, no SNP. Drawn at L1.' },
-  { name: 'XP', meta: 'CMN-700', note: 'Crosspoint: a mesh router with up to two device ports for nodes. Forwards flits by TgtID and holds the address map that stamps it. Drawn at L2.' },
+  { name: 'XP', meta: 'CMN-700', note: 'Crosspoint: a mesh router with device ports for nodes: two by default, up to four in CMN-700. Forwards flits by TgtID and holds the address map that stamps it. Drawn at L2.' },
   { name: 'SAM', meta: 'CMN-700', note: 'System address map: the table that turns an address into a TgtID. The requester-side one (RN-SAM) picks the home node; a home-side one picks the memory controller. Drawn at L2.' },
   { name: 'snoop filter', meta: 'HN-F', note: 'A directory in the home node of which requesters hold which lines, so it only snoops caches that can matter instead of broadcasting. Drawn at L3.' },
   { name: 'default target', meta: 'CMN-700', note: 'Answers any address that matches no region, returning RespErr = NDERR so the requester is never left waiting. Configurable in a real system. Drawn at L2.' },
-  { name: 'MN', meta: 'CMN-700', note: 'Miscellaneous node: handles DVM operations such as TLB invalidates, plus configuration and debug. Not drawn here.' },
+  { name: 'DN', meta: 'CMN-700', note: 'DVM node, inside the HN-D: handles DVM operations such as TLB invalidates. Configuration and debug are separate HN-D functions. Not drawn here.' },
   { name: 'CMN-700', meta: 'interconnect', note: 'The mesh interconnect this page models. The earlier CMN-600 is the same idea with fewer features and a smaller maximum mesh.' },
 ];
 
@@ -971,7 +971,7 @@ class Component extends DCLogic {
   traceL3(t) {
     const e = this.events(), st = this.state;
     const un = e.un, f1 = e.f1;
-    if (t === 0) return { cycle: 0, state: 'IDLE', color: IDLE, text: 'Mesh idle. RN-F0 is armed with a ' + e.rop + ' for 0x8000_0000 and RN-F1 holds that line in ' + f1 + (e.snoop ? ' — so the home node will have to snoop it before it can answer.' : e.f1 === 'I' ? ' — no copy, so there is nobody to snoop.' : ' — a clean copy, which a shared read does not disturb.') };
+    if (t === 0) return { cycle: 0, state: 'IDLE', color: IDLE, text: 'Mesh idle. RN-F0 is armed with a ' + e.rop + ' for 0x8000_0000 and RN-F1 holds that line in ' + f1 + (e.snoop ? ', so the home node will have to snoop it before it can answer.' : e.f1 === 'I' ? ' with no copy, so there is nobody to snoop.' : ' with a clean copy, which a shared read does not disturb.') };
     const ev = this.evAt(e.list, t);
     if (!ev) return { cycle: t, state: 'IDLE', color: IDLE, text: 'Transaction finished. RN-F0 holds the line in ' + e.end.a + ' and RN-F1 in ' + e.end.b + '. The tracker slot in HN-F0 is free.' };
     const col = this.colOf(ev), nm = ev.ch.toUpperCase();
@@ -983,7 +983,7 @@ class Component extends DCLogic {
       m1: 'HN-F0 reads memory in parallel with the snoop: its own ReadNoSnp goes to SN-F0. Memory is the source of the data unless a snoop turns out to supply it.',
       m2: 'SN-F0 returns CompData to HN-F0.' + (e.snoop ? ' HN-F0 cannot pass it on yet: it has to wait for the snoop response first.' : ' Nothing else is outstanding, so HN-F0 can answer RN-F0 next.'),
       sn1: 'HN-F0 sends ' + e.sop + ' on the SNP channel to RN-F1. SNP only ever runs from a home node to a requester.',
-      sn2: 'The mesh carries the snoop to XP1 by TgtID. This is the extra round trip a coherent read pays when another cache holds the line.',
+      sn2: 'The interconnect delivers the snoop to XP1. This is the extra round trip a coherent read pays when another cache holds the line.',
       sn3: e.sop + ' reaches RN-F1. It looks the line up in its cache and decides what to do with it.',
       sr1: f1 === 'UD'
         ? 'RN-F1 holds the line Unique Dirty, so it answers with data: SnpRespData on DAT, ' + (un ? 'and moves to I. Ownership of the dirty line is on its way to RN-F0.' : 'and moves to SC. The dirty data is handed to the home node so memory is not left stale.')
@@ -1034,7 +1034,7 @@ class Component extends DCLogic {
     const reqAt4 = s.list.filter((x) => x.t === t && x.sp === 's3' && x.key === 'req')[0];
     if (reqAt4) return { cycle: t, state: 'REQ · ' + toSn(reqAt4.id), color: C_REQ, text: 'HN-F' + reqAt4.k + ' issues its own request to ' + toSn(reqAt4.id) + ' with TxnID 0x' + reqAt4.hid.toString(16).toUpperCase().padStart(2, '0') + ', its own. The CPU’s TxnID ' + reqAt4.id + ' is restored on the way back.' };
     if (evAny) return { cycle: t, state: w ? 'IN FLIGHT' : 'IN FLIGHT', color: C_DAT,
-      text: (w ? 'The write data' : 'The read data') + ' is crossing the interconnect — three hops between the memory and the requester’s port, so nothing lands on the port this cycle.' };
+      text: (w ? 'The write data' : 'The read data') + ' is crossing the interconnect: three hops between the memory and the requester’s port, so nothing lands on the port this cycle.' };
     const waiting = w && t <= Math.max(s.resp[0], s.resp[1]);
     return { cycle: t, state: waiting ? 'WAITING FOR RSP' : 'IDLE', color: waiting ? C_RSP : IDLE,
       text: waiting ? 'Both requests are out and the requester is waiting for DBIDs. It may not send any write data until it holds one.' : 'Both ' + (w ? 'writes' : 'reads') + ' are complete: ' + flits(s.A) + ' on TxnID 0 and ' + flits(s.B) + ' on TxnID 1.' + (s.ooo ? ' TxnID 1 finished first even though it was issued second.' : ' In order, because that is how the memories were served: CHI does not require it.') };
@@ -1201,7 +1201,7 @@ class Component extends DCLogic {
           wv.flit('REQ Opcode', C_REQ, onL('req')),
           wv.bus('REQ Addr', PAY, (i) => (hit(i, onL('req')) ? a : '')),
           wv.bus('REQ TxnID', AMBER, (i) => (hit(i, onL('req')) ? '0x01' : '')),
-          wv.pulse('RXREQLCRDV · RN-F', C_REQ, (i) => i === credBack),
+          wv.pulse('TXREQLCRDV · RN-F', C_REQ, (i) => i === credBack),
           wv.flitv('TXREQFLITV · CMN', C_REQ, onR('req')),
           wv.pulse('RXREQLCRDV · SN-F', C_REQ, (i) => i === credAt),
           wv.flitv('RXRSPFLITV · RN-F', respCol, (ev) => ev.sp === 'L' && ev.ch === 'rsp'),
@@ -1218,7 +1218,7 @@ class Component extends DCLogic {
           wv.flit('REQ Opcode', C_REQ, onL('req')),
           wv.bus('REQ Addr', PAY, (i) => (hit(i, onL('req')) ? a : '')),
           wv.bus('REQ TxnID', AMBER, (i) => (hit(i, onL('req')) ? '0x01' : '')),
-          wv.pulse('RXREQLCRDV · RN-F', C_REQ, (i) => i === credBack),
+          wv.pulse('TXREQLCRDV · RN-F', C_REQ, (i) => i === credBack),
           wv.flitv('TXREQFLITV · CMN', C_REQ, onR('req')),
           wv.pulse('RXREQLCRDV · SN-F', C_REQ, (i) => i === credAt),
           wv.flitv('RXDATFLITV · RN-F', bad ? RED : C_DAT, onL('dat')),
@@ -1412,7 +1412,7 @@ class Component extends DCLogic {
       clock: { cycle: t, phase, running: st.running, onStep: this.tick, onRun: this.run, onReset: this.reset },
       phaseLine: 'T' + t + ' · ' + phase + (e.s ? ' · credit withheld' : ''),
       decodeText: t === 0
-        ? 'Nothing issued. The RN-SAM has two regions in it — 0x8000_0000 · 256MB → HN-F0 and 0xA000_0000 · 256MB → HN-F1 — and everything else goes to the default target.'
+        ? 'Nothing issued. The RN-SAM has two regions in it, 0x8000_0000 · 256MB → HN-F0 and 0xA000_0000 · 256MB → HN-F1, and everything else goes to the default target.'
         : bad
         ? a + ' matches neither region: it sits above HN-F0’s 256MB window and below HN-F1’s. The RN-SAM stamps the default target’s TgtID, which answers with RespErr = NDERR on ' + (w ? 'RSP' : 'DAT') + '.'
         : 'ADDR ' + a + ' matches ' + hn + ' (' + (br === 1 ? '0xA000_0000 · 256MB' : '0x8000_0000 · 256MB') + ') → ' + sub + '. The RN-SAM stamps TgtID = ' + hn + ' once, at XP0; nothing after it decodes the address. Regions may not overlap, so exactly one can match.',
@@ -1738,7 +1738,7 @@ class Component extends DCLogic {
       clock: { cycle: t, phase, running: st.running, onStep: this.tick, onRun: this.run, onReset: this.reset },
       phaseLine: 'T' + t + ' · ' + phase,
       decodeText: w
-        ? 'Every NCBWrData flit carries the DBID it was given as its TxnID, so write data of different transactions may interleave — AXI4, with no WID, could not do this. ' + (s.ooo ? 'Here TxnID 1 is answered first, so its data goes first, and then the two alternate.' : 'Here the two go out one after the other, which CHI permits but does not require.')
+        ? 'Every NCBWrData flit carries the DBID it was given as its TxnID, so write data of different transactions may interleave. AXI4, with no WID, could not do this. ' + (s.ooo ? 'Here TxnID 1 is answered first, so its data goes first, and then the two alternate.' : 'Here the two go out one after the other, which CHI permits but does not require.')
         : 'Each read has its own TxnID and every CompData flit carries it, plus a DataID saying which part of the line it is. ' + (s.ooo
           ? 'Interleaving is on: flits of TxnID 0 and TxnID 1 alternate on the same channel, and only TxnID says which line a flit belongs to.'
           : 'Interleaving is off: TxnID 0 delivers all ' + s.lenA + ' flits, then TxnID 1 delivers its ' + s.lenB + '. Either is legal.'),
@@ -1785,7 +1785,7 @@ class Component extends DCLogic {
       levelLabel: st.level + ' · ' + (LEVELS.find((x) => x.id === st.level) || LEVELS[0]).name,
       levelAccent: planned ? AMBER : CHI,
       isPlanned: planned,
-      plannedNote: st.level + ' is not built yet — see Roadmap in the rail. The model below still runs L1.',
+      plannedNote: st.level + ' is not built yet. See Roadmap in the rail. The model below still runs L1.',
       selName: info.name, selSub: info.sub, selProse: info.prose, selRules: info.rules,
       selPorts: PORTS[st.sel] || [],
       regs: REGS, target: st.target, onTarget: (id) => this.patch({ target: id }),
